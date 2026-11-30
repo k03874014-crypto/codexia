@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title id="pageTitle">Codexia | منصة الكمبيوتر والبرمجة والذكاء الاصطناعي واللغة الإنجليزية</title>
+  <meta name="description" content="منصة Codexia التعليمية المتكاملة للكمبيوتر والبرمجة والذكاء الاصطناعي واللغة الإنجليزية مع معمل تشغيل أكواد مباشر ولوحة متابعة للطلاب." />
+  <script src="./env-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.26.2/full/pyodide.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles/codexia-core.css" />
+  <link rel="stylesheet" href="./styles/studio.css" />
+</head>
+<body>
+  <div class="kickoff-backdrop" id="kickoffModal">
+    <div class="kickoff-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <span class="badge en-badge">👋 بطاقة الترحيب • Codexia</span>
+        <button type="button" class="btn" onclick="finishKickoff(false)">تخطي والدخول مباشرة</button>
+      </div>
+      <div style="background:rgba(15, 23, 42, 0.78); border:1px solid rgba(56, 189, 248, 0.25); border-radius:12px; padding:12px; margin:10px 0;">
+        <h2 id="kickoffHeadline" style="color:#38bdf8; font-size:1.05rem; font-weight:900;">Hello Hero, I am Eng. Khaled Hussein</h2>
+        <p id="kickoffSpeech" style="margin-top:5px; line-height:1.65; color:#e2e8f0; font-size:0.82rem;">
+          مرحباً بك في منصة Codexia للكمبيوتر والبرمجة والذكاء الاصطناعي واللغة الإنجليزية. تصفّح المسارات، جرّب المعمل التفاعلي، وتابع تقدمك واختباراتك بسهولة.
+        </p>
+      </div>
+      <div style="background:rgba(6,11,25,0.85); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px;">
+        <strong id="tourStepTitle" style="color:#fbbf24; display:block; margin-bottom:3px; font-size:0.82rem;"></strong>
+        <p id="tourStepDesc" style="color:#cbd5e1; font-size:0.78rem; line-height:1.55;"></p>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn" id="btnPrevTour" onclick="stepKickoffTour(-1)">السابق</button>
+          <button type="button" class="btn btn-primary" id="btnNextTour" onclick="stepKickoffTour(1)">التالي ←</button>
+        </div>
+        <button type="button" class="btn btn-success" onclick="finishKickoff(true)">ابدأ الآن وسجّل حسابك ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <a class="brand" onclick="switchView('home')">
+          <span class="brand-mark">CX</span>
+          <span>Codexia</span>
+        </a>
+        <span class="pwa-pill"><span class="pwa-dot"></span> PWA نشط</span>
+      </div>
+
+      <div class="actions-group">
+        <div id="guestActions" style="display:flex; gap:4px;">
+          <button type="button" class="btn" onclick="openAuthModal('login')" data-i18n="login">دخول</button>
+          <button type="button" class="btn btn-primary" onclick="openAuthModal('register')" data-i18n="register">ابدأ مجاناً</button>
+        </div>
+        <div id="authActions" style="display:none; align-items:center; gap:5px;">
+          <span id="headerUserName" style="font-size:0.74rem; font-weight:800; color:var(--success);"></span>
+          <button type="button" class="btn" onclick="signOutUser()" data-i18n="logout">خروج</button>
+        </div>
+
+        <select id="langSwitcher" class="ctrl-select" onchange="setLanguage(this.value)">
+          <option value="ar">العربية (RTL)</option>
+          <option value="en">English (LTR)</option>
+        </select>
+        <button type="button" class="btn" id="btnOwnerGateToggle" onclick="handleOwnerHeaderClick()">🔐 دخول المالك</button>
+        <button type="button" class="btn" onclick="openKickoffIntro()">👋 الجولة</button>
+        <button type="button" class="btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
+        <button type="button" class="btn btn-primary mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileNav()">☰ القائمة</button>
+      </div>
+    </div>
+
+    <div class="subnav-strip" id="subnavStrip">
+      <div class="subnav-inner">
+        <nav class="nav-pills">
+          <button type="button" class="nav-btn active" data-view="home" onclick="switchView('home')" data-i18n="navHome">الرئيسية</button>
+          <button type="button" class="nav-btn" data-view="courses" onclick="switchView('courses')" data-i18n="navCourses">المسارات والكورسات</button>
+          <button type="button" class="nav-btn" data-view="dashboard" onclick="switchView('dashboard')" data-i18n="navDashboard">لوحة الطالب</button>
+          <button type="button" class="nav-btn" data-view="studio" onclick="switchView('studio')" data-i18n="navStudio">المعمل (Studio)</button>
+          <button type="button" class="nav-btn" data-view="spec-lab" onclick="switchAuxTool('spec')">Spec-to-Code</button>
+          <button type="button" class="nav-btn" data-view="socratic-lab" onclick="switchAuxTool('socratic')">المساعد السقراطي</button>
+          <button type="button" class="nav-btn" data-view="portfolio-lab" onclick="switchAuxTool('portfolio')">ملف الأعمال العام</button>
+          <button type="button" class="nav-btn" data-view="support" onclick="switchView('support')" data-i18n="navSupport">الدعم والأسئلة</button>
+          <button type="button" class="nav-btn" data-view="owner" id="navOwnerBtn" style="display:none;" onclick="switchView('owner')">👑 لوحة المالك</button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="globalNotice" class="notice"></div>
+
+    <section id="view-home" class="view-section active">
+      <div class="hud-strip">
+        <div class="hud-card">
+          <div class="hud-row">
+            <span class="hud-label">⚡ نقاط الخبرة</span>
+            <span class="badge">مستوى <span id="hudLevelNum">1</span></span>
+          </div>
+          <div class="hud-row">
+            <span class="hud-val-xp" id="hudXpValue">XP 0</span>
+            <span style="font-size:0.66rem; color:var(--text-muted);" id="hudXpNext">300 XP للمستوى التالي</span>
+          </div>
+          <div class="xp-bar-track"><div class="xp-bar-fill" id="hudXpBar" style="width:0%;"></div></div>
+        </div>
+
+        <div class="hud-card">
+          <div class="hud-row">
+            <span class="hud-label">🔥 سلسلة التعلم</span>
+            <button type="button" class="btn" style="padding:2px 6px; font-size:0.66rem;" onclick="claimDailyStreak()">تسجيل اليوم</button>
+          </div>
+          <div>
+            <div class="hud-val-streak" id="hudStreakDays">0 أيام متتالية</div>
+            <div style="font-size:0.66rem; color:var(--text-muted);" id="hudStreakBadges">0 / 6 شارات مفتوحة</div>
+          </div>
+        </div>
+
+        <div class="hud-card">
+          <div class="hud-row">
+            <span class="hud-label">🎯 تقدم المستوى التلقائي</span>
+            <span class="badge" id="hudAutoLevelPctBadge">0%</span>
+          </div>
+          <div>
+            <div class="hud-val-level" id="hudCurrentLevel">مبتدئ (0)</div>
+            <div style="font-size:0.65rem; color:var(--text-muted);" id="hudAutoLevelBreakdown">يُحسب من الكورسات والمشاهدة والاجتهاد</div>
+          </div>
+          <div class="xp-bar-track"><div class="xp-bar-fill" id="hudLevelAutoBar" style="width:0%;"></div></div>
+        </div>
+
+        <div class="hud-card hud-pay-card">
+          <div class="hud-row">
+            <span class="hud-label" style="color:#6ee7b7;">💳 الدفع والترقية</span>
+            <button type="button" class="btn btn-success" style="padding:2px 7px; font-size:0.66rem;" onclick="switchView('courses')">اشترك</button>
+          </div>
+          <div>
+            <div style="font-size:0.74rem; font-weight:800; color:var(--text-main);" data-i18n="paymentMethodsSummary">الدفع اليدوي عبر واتساب • التحقق من الفواتير</div>
+            <div style="font-size:0.65rem; color:var(--text-muted);">Pending WhatsApp Payment • تفعيل مباشر</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="welcome-user-banner" style="margin-bottom:12px;">
+        <div>
+          <span class="badge pc-badge" style="margin-bottom:3px;">رسالة الترحيب • Codexia</span>
+          <h2 id="welcomeBannerHeading" style="font-size:0.96rem; font-weight:900;">Hello Hero, I am Eng. Khaled Hussein</h2>
+          <p style="font-size:0.74rem; color:var(--text-muted);">م. خالد حسين • دعم مباشر: 01200958177 • مسارات الكمبيوتر والبرمجة والذكاء الاصطناعي واللغة الإنجليزية</p>
+        </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary" onclick="switchView('dashboard')" data-i18n="openDashboard">فتح لوحة الطالب</button>
+          <button type="button" class="btn" onclick="openKickoffIntro()">👋 بطاقة الترحيب</button>
+        </div>
+      </div>
+
+      <div class="showcase-split">
+        <div class="hero-card">
+          <div>
+            <span class="badge" style="margin-bottom:6px;">⚡ منصة Codexia الموحدة — 4 مسارات + معمل مباشر + تصحيح إلكتروني</span>
+            <h1 data-i18n="heroTitle">ابدأ من <span>الكمبيوتر والبرمجة والذكاء الاصطناعي</span> وأتقن الإنجليزية</h1>
+            <p data-i18n="heroDesc">كل مسار يضم قسمين متكاملين: التعليم والدروس لفهم المنهج، والتدريب والتاسكات للتطبيق العملي مع تشغيل مباشر لـ HTML/CSS و JS و Python و C++ و C# و Dart.</p>
+            <div class="hero-kpis-row">
+              <div class="hero-kpi-box"><strong id="homeEnrolledCount">0</strong><span data-i18n="mEnrolled">مسارات ملتحق بها</span></div>
+              <div class="hero-kpi-box"><strong id="homeCompletedCount">0</strong><span data-i18n="mCompleted">دروس وتاسكات مكتملة</span></div>
+              <div class="hero-kpi-box"><strong id="homeProgressPct">0%</strong><span data-i18n="mProgress">نسبة الإنجاز</span></div>
+              <div class="hero-kpi-box"><strong id="homePublishedCount">0</strong><span data-i18n="mPublished">محتوى مضاف من المالك</span></div>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-primary" onclick="switchView('courses')" data-i18n="exploreCourses">استعراض المسارات والكورسات</button>
+            <button type="button" class="btn btn-success" onclick="switchView('studio')" data-i18n="openStudio">افتح Codexia Studio</button>
+            <button type="button" class="btn" onclick="switchAuxTool('socratic')">🧠 المساعد السقراطي</button>
+            <button type="button" class="btn" onclick="switchAuxTool('portfolio')">🌐 ملف الأعمال العام</button>
+          </div>
+        </div>
+
+        <div class="side-badges-stack">
+          <div class="badges-panel">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <h3 style="font-size:0.86rem; font-weight:900;">🏅 شارات الإنجاز (Badges)</h3>
+                <span style="font-size:0.72rem; font-weight:800; color:#f59e0b;" id="badgesProgressText">0 / 6</span>
+              </div>
+              <div id="homeBadgesList" style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px;"></div>
+            </div>
+
+            <div class="last-quiz-box">
+              <div>
+                <strong style="display:block; font-size:0.76rem;">آخر نتيجة تصحيح إلكتروني</strong>
+                <span style="font-size:0.68rem; color:var(--text-muted);" id="lastQuizSubtext">جاهز لتصحيح الاختبار أدناه</span>
+              </div>
+              <span class="badge pc-badge" id="lastQuizScoreBadge">--</span>
+            </div>
+          </div>
+
+          <div class="welcome-user-banner">
+            <div>
+              <strong style="display:block; font-size:0.82rem;">م. خالد حسين — Codexia</strong>
+              <span style="font-size:0.7rem; color:var(--text-muted); display:block; margin-top:1px;">معمل تشغيل مباشر + اختبارات إلكترونية + لوحة متابعة</span>
+            </div>
+            <button type="button" class="btn btn-primary" onclick="switchView('studio')">المعمل</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <div>
+          <h2>خانات المسارات الأربعة (تعليم + تدريب وتاسكات)</h2>
+          <p style="color:var(--text-muted); font-size:0.76rem;">كل مسار يضم قسم الدروس وقسم التدريب والتاسكات مع فتح مباشر للمحتوى أو المعمل.</p>
+        </div>
+        <button type="button" class="btn" onclick="switchView('courses')" data-i18n="viewAll">صفحة الكورسات الكاملة ←</button>
+      </div>
+      <div id="homeDivisionsContainer"></div>
+
+      <div class="instant-quiz-card exam-protected" id="instantQuizSection" oncopy="return handleExamCopyBlocked(event)" oncut="return handleExamCopyBlocked(event)" oncontextmenu="return handleExamCopyBlocked(event)">
+        <div class="quiz-top-bar">
+          <div>
+            <h3 style="font-size:0.96rem; font-weight:900;">📝 اختبار التصحيح الإلكتروني الفوري وحفظ النتائج</h3>
+            <p style="color:var(--text-muted); font-size:0.74rem; margin-top:2px;">اختر إجاباتك ثم اضغط «تصحيح الاختبار وحفظ النتيجة» لتقييم الإجابات تلقائياً وعرض الشرح ومنح نقاط XP.</p>
+          </div>
+          <select id="instantQuizTopicSelect" class="ctrl-select" onchange="renderInstantQuizQuestions()">
+            <option value="ai_eng">اختبار الذكاء الاصطناعي والهندسة (4 أسئلة)</option>
+            <option value="pc_coding">اختبار الكمبيوتر والبرمجة (4 أسئلة)</option>
+            <option value="english_track">اختبار اللغة الإنجليزية التقنية (4 أسئلة)</option>
+          </select>
+        </div>
+
+        <div id="instantQuizQuestionsBox" class="quiz-questions-area"></div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; padding-top:8px; border-top:1px solid var(--border);">
+          <strong style="font-size:0.78rem;" id="instantQuizAnsweredCount">تمت الإجابة على 0 / 4</strong>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn" onclick="resetInstantQuiz()">إعادة المحاولة</button>
+            <button type="button" class="btn btn-success" onclick="gradeInstantQuiz()">✓ تصحيح الاختبار وحفظ النتيجة</button>
+          </div>
+        </div>
+
+        <div id="instantQuizFeedbackBox" style="margin-top:8px;"></div>
+
+        <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="font-size:0.74rem; color:var(--text-muted);">📁 سجل محاولات التصحيح المحفوظة</strong>
+          <button type="button" class="btn" style="padding:2px 7px; font-size:0.66rem; color:#fca5a5;" onclick="clearInstantQuizHistory()">مسح السجل</button>
+        </div>
+        <div id="instantQuizHistoryList" style="margin-top:6px; display:flex; flex-direction:column; gap:5px;"></div>
+      </div>
+    </section>
+
+    <section id="view-aux-lab" class="view-section">
+      <div class="section-header">
+        <div>
+          <span class="badge" id="auxLabBadge">Codexia Lab</span>
+          <h2 id="auxLabTitle" style="margin-top:4px;">أدوات التطوير والذكاء الاصطناعي</h2>
+          <p id="auxLabDesc" style="color:var(--text-muted); font-size:0.76rem;"></p>
+        </div>
+        <button type="button" class="btn" onclick="switchView('home')">العودة للرئيسية ←</button>
+      </div>
+      <div id="auxLabContent" class="owner-card"></div>
+    </section>
+
+    <section id="view-courses" class="view-section">
+      <div class="section-header">
+        <div>
+          <h2 data-i18n="coursesTitle">الكورسات والمسارات التعليمية</h2>
+          <p style="color:var(--text-muted); font-size:0.76rem;">فلتر حسب المسار أو القسم وابدأ التعلم أو الشراء الفوري. (يُتاح إتمام الدرس بعد المتابعة النشطة وتأكيد الفهم)</p>
+        </div>
+        <div class="filter-chips">
+          <button type="button" class="chip active" onclick="filterCourseDivision('all', this)">الكل</button>
+          <button type="button" class="chip" onclick="filterCourseDivision('english', this)">🇬🇧 الإنجليزية</button>
+          <button type="button" class="chip" onclick="filterCourseDivision('pc', this)">🖥️ أساسيات الكمبيوتر وطرق التشغيل</button>
+          <button type="button" class="chip" onclick="filterCourseDivision('coding', this)">💻 البرمجة</button>
+          <button type="button" class="chip" onclick="filterCourseDivision('ai', this)">🤖 الذكاء الاصطناعي</button>
+        </div>
+      </div>
+      <div class="cards-grid" id="coursesCatalogGrid"></div>
+    </section>
+
+    <section id="view-dashboard" class="view-section">
+      <div class="section-header">
+        <div>
+          <h2>لوحة الطالب المتكاملة</h2>
+          <p style="color:var(--text-muted); font-size:0.76rem;">متابعة نسبة الإنجاز، كورساتك، المدفوعات والفواتير، الاختبارات، وبيانات حسابك.</p>
+        </div>
+      </div>
+
+      <div class="welcome-user-banner" style="margin-bottom:12px;">
+        <div>
+          <strong id="dashBannerTitle" style="font-size:0.88rem;">Hello Hero, I am Eng. Khaled Hussein</strong>
+          <div style="font-size:0.72rem; color:var(--text-muted);">تابع تقدمك اليومي، فواتيرك، واختباراتك من هنا</div>
+        </div>
+      </div>
+
+      <div class="dashboard-layout">
+        <aside class="dash-sidebar">
+          <div class="dash-user-card">
+            <strong id="dashSidebarName" style="display:block; font-size:0.84rem;">طالب Codexia</strong>
+            <span id="dashSidebarEmail" style="font-size:0.7rem; color:var(--text-muted);">سجّل الدخول لحفظ التقدم سحابياً</span>
+          </div>
+          <button type="button" class="dash-nav-btn active" data-dash="overview" onclick="switchDashTab('overview')">📊 نظرة عامة والتقدم</button>
+          <button type="button" class="dash-nav-btn" data-dash="my-courses" onclick="switchDashTab('my-courses')">📚 كورساتي ومساراتي</button>
+          <button type="button" class="dash-nav-btn" data-dash="payments" onclick="switchDashTab('payments')">💳 المدفوعات والفواتير</button>
+          <button type="button" class="dash-nav-btn" data-dash="quizzes" onclick="switchDashTab('quizzes')">📝 الاختبارات والتاسكات</button>
+          <button type="button" class="dash-nav-btn" data-dash="profile" onclick="switchDashTab('profile')">👤 الملف الشخصي</button>
+        </aside>
+
+        <div class="dash-panel" id="dashContentArea"></div>
+      </div>
+    </section>
+
+    <section id="view-studio" class="view-section">
+      <div class="section-header">
+        <div>
+          <span class="badge">Codexia Studio • معمل التشغيل الذكي</span>
+          <h2 style="margin-top:4px;">استوديو كتابة وتشغيل الأكواد والذكاء الاصطناعي</h2>
+          <p style="color:var(--text-muted); font-size:0.76rem;">JS و HTML/CSS و Python (Pyodide) يعملون مباشرة في المتصفح، و C++ / C# / Dart عبر محاكٍ تعليمي سريع.</p>
+        </div>
+        <span class="badge" id="runtimeBadge">runtime: javascript</span>
+      </div>
+
+      <div class="studio-shell">
+        <div class="studio-topbar">
+          <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
+          <div class="presets">
+            <select id="languageSelect" class="ctrl-select" onchange="handleLanguageChange(this.value)">
+              <option value="javascript">JavaScript (Live)</option>
+              <option value="html">HTML + CSS (Live Preview)</option>
+              <option value="python">Python (Pyodide)</option>
+              <option value="cpp">C++ (Runner)</option>
+              <option value="csharp">C# (Runner)</option>
+              <option value="dart">Dart (Runner)</option>
+            </select>
+            <button type="button" class="preset-btn active" id="btnPcSim" onclick="loadPreset('pcSim')">🖥️ PC System</button>
+            <button type="button" class="preset-btn" id="btnAlgo" onclick="loadPreset('algo')">🎮 Canvas Balls</button>
+            <button type="button" class="preset-btn" id="btnAi" onclick="loadPreset('ai')">🤖 AI Eval</button>
+            <button type="button" class="preset-btn" id="btnRag" onclick="loadPreset('rag')">🔎 RAG Search</button>
+            <button type="button" class="preset-btn" id="btnEnglish" onclick="loadPreset('english')">🇬🇧 English Lab</button>
+            <button type="button" class="preset-btn" id="btnArcade" onclick="loadPreset('arcade')">🏓 Arcade</button>
+          </div>
+        </div>
+
+        <div class="sandbox-grid">
+          <div class="editor-col">
+            <div class="project-toolbar">
+              <div class="file-tabs" id="projectFileTabs"></div>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <button type="button" class="preset-btn" onclick="addProjectFile()">+ ملف</button>
+                <button type="button" class="preset-btn" onclick="saveCurrentProject()">💾 حفظ</button>
+                <button type="button" class="preset-btn" onclick="shareProjectLink()">🔗 مشاركة</button>
+              </div>
+            </div>
+            <div class="pane-head"><span>Code Editor</span><span id="editorLangTag">JS</span></div>
+            <textarea id="codeEditor" dir="ltr" spellcheck="false" oninput="syncEditorToActiveFile()"></textarea>
+            <div class="grader-box" id="autoGraderBox" dir="rtl">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+                <strong>🎯 تحدي واختبار تلقائي (Auto-Grading)</strong>
+                <div style="display:flex; gap:5px; align-items:center;">
+                  <select id="challengeSelect" class="ctrl-select" onchange="selectChallenge(this.value)">
+                    <option value="sum">تحدي 1: دالة sum(a, b)</option>
+                    <option value="even">تحدي 2: دالة isEven(n)</option>
+                    <option value="reverse">تحدي 3: دالة reverseText(str)</option>
+                    <option value="maxArr">تحدي 4: دالة arrayMax(arr)</option>
+                    <option value="pyMultiply">تحدي 5: دالة multiply_nums(a, b) في بايثون</option>
+                  </select>
+                  <button type="button" class="btn btn-primary" style="padding:3px 8px; font-size:0.7rem;" onclick="runAutoGrader()">🧪 اختبر حلي</button>
+                </div>
+              </div>
+              <p id="challengePrompt" style="color:#cbd5e1; margin-top:5px; line-height:1.5;"></p>
+              <div id="graderResults"></div>
+            </div>
+          </div>
+
+          <div class="runtime-right-col">
+            <div>
+              <div class="pane-head">
+                <span>Console Output (Sandboxed)</span>
+                <button type="button" class="btn" style="padding:2px 7px; font-size:0.68rem;" onclick="clearConsoleOnly()">Clear</button>
+              </div>
+              <div class="runtime-banner" id="runtimeStatusBanner"></div>
+              <pre id="consoleOut" dir="ltr"></pre>
+              <div class="error-diag-card" id="errorDiagCard" dir="ltr">
+                <div style="display:flex; justify-content:space-between; font-weight:800; color:#fca5a5; margin-bottom:4px;">
+                  <span id="errorLineBadge">Line ?</span>
+                  <span id="errorTypeBadge">Error</span>
+                </div>
+                <div id="errorMessageText" style="margin-bottom:5px;"></div>
+                <pre id="errorSnippetBox" style="background:#020617; padding:5px 7px; border-radius:6px; color:#f8fafc; margin-bottom:6px; white-space:pre-wrap;"></pre>
+                <div style="display:flex; gap:5px;">
+                  <button type="button" class="btn btn-success" style="padding:3px 8px; font-size:0.68rem;" onclick="showErrorHint('fix')">🛠️ Fix Hint</button>
+                  <button type="button" class="btn btn-primary" style="padding:3px 8px; font-size:0.68rem;" onclick="showErrorHint('explain')">✨ Explain</button>
+                </div>
+                <div id="aiDeepExplainBox" style="display:none; margin-top:6px; padding:7px; border-radius:7px; background:rgba(139,92,246,0.16); color:#ede9fe; font-family:'Cairo',sans-serif;"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="pane-head">
+                <span>Interactive Stage (Canvas / DOM)</span>
+                <button type="button" class="btn" style="padding:2px 7px; font-size:0.68rem;" onclick="clearStageCompletely()">Reset Stage</button>
+              </div>
+              <div id="interactiveStage"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-foot">
+          <span id="statusLabel" style="font-size:0.74rem; color:#94a3b8; font-weight:800;">Ready</span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn active-toggle" id="btnAutoClean" onclick="toggleAutoClean()">🧹 Auto-Clean: ON</button>
+            <button type="button" class="btn" onclick="stopAllTimers()">Stop Timers</button>
+            <button type="button" class="btn" onclick="copyStudioCode()">Copy Code</button>
+            <button type="button" class="btn btn-success" onclick="runUserCode()">▶ Run Now</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-support" class="view-section">
+      <div class="section-header">
+        <div>
+          <h2 data-i18n="supportHeading">الدعم الفني والأسئلة الشائعة والسياسات</h2>
+          <p style="color:var(--text-muted); font-size:0.76rem;">تواصل معنا مباشرة عبر واتساب، فيسبوك، إنستغرام، تليجرام، ولينكدإن أو أرسل تذكرة دعم.</p>
+        </div>
+      </div>
+
+      <div class="cards-grid">
+        <div class="course-card">
+          <h3>إرسال طلب دعم فني</h3>
+          <div id="supportNotice" class="notice"></div>
+          <form onsubmit="submitSupportTicket(event)">
+            <div class="field"><label>الاسم</label><input type="text" id="ticketName" required /></div>
+            <div class="field"><label>البريد الإلكتروني</label><input type="email" id="ticketEmail" required /></div>
+            <div class="field"><label>تفاصيل الاستفسار أو المشكلة</label><textarea id="ticketMessage" rows="2" required></textarea></div>
+            <button type="submit" class="btn btn-primary" style="width:100%;">إرسال طلب الدعم</button>
+          </form>
+          <div id="ticketsList" style="margin-top:8px; display:flex; flex-direction:column; gap:6px; max-height:150px; overflow-y:auto;"></div>
+        </div>
+
+        <div class="course-card">
+          <h3>الأسئلة الشائعة</h3>
+          <p style="font-size:0.76rem; color:var(--text-muted);"><strong>كيف أبدأ في مسار معين وأحفظ تقدمي؟</strong><br/>افتح أي كورس أو مسار، اضغط التحاق أو شراء، وأكمل متابعة الدرس وتأكيد الفهم.</p>
+          <p style="font-size:0.76rem; color:var(--text-muted);"><strong>كيف أتابع فواتيري ومدفوعاتي؟</strong><br/>من تبويب «لوحة الطالب ← المدفوعات والفواتير» ستجد كل عمليات الشراء والالتحاق مسجلة برقم الفاتورة.</p>
+          <p style="font-size:0.76rem; color:var(--text-muted);"><strong>ما هي سياسة الاسترجاع؟</strong><br/>يمكن طلب استرجاع خلال 14 يوماً من تاريخ الشراء إذا لم يتم استهلاك أكثر من 20% من محتوى الكورس.</p>
+        </div>
+
+        <div class="course-card">
+          <h3>الوثائق والسياسات القانونية</h3>
+          <p style="font-size:0.76rem; color:var(--text-muted);"><strong>الشروط والأحكام:</strong> استخدام المنصة للأغراض التعليمية الشخصية، ويُحظر نسخ أو إعادة نشر المحتوى دون إذن.</p>
+          <p style="font-size:0.76rem; color:var(--text-muted);"><strong>سياسة الخصوصية:</strong> نجمع فقط البيانات اللازمة لتشغيل حسابك وحفظ تقدمك وفواتيرك دون مشاركتها مع أطراف خارجية.</p>
+          <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:auto;">
+            <button type="button" class="btn" onclick="openLegalModal('terms')">الشروط والأحكام</button>
+            <button type="button" class="btn" onclick="openLegalModal('privacy')">الخصوصية</button>
+            <button type="button" class="btn" onclick="openLegalModal('policy')">المحتوى والاسترجاع</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px; padding:12px; background:var(--bg-surface); border:1px solid var(--border); border-radius:12px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <strong style="font-size:0.84rem;">قنوات الدعم والتواصل الرسمية</strong>
+          <p style="color:var(--text-muted); font-size:0.72rem;">تواصل مباشرة عبر واتساب، فيسبوك، إنستغرام، تليجرام، لينكدإن، ويوتيوب.</p>
+        </div>
+        <div id="supportSocialButtons" style="display:flex; gap:5px; flex-wrap:wrap;"></div>
+      </div>
+    </section>
+
+    <section id="view-owner" class="view-section">
+      <div class="section-header">
+        <div>
+          <span class="badge en-badge">👑 لوحة إدارة المنصة</span>
+          <h2 style="margin-top:4px;">إدارة المحتوى وإضافة فيديوهات وملفات PDF وكورسات للطلاب</h2>
+        </div>
+        <div id="ownerTopActions" style="display:none; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-warn" onclick="resetAllPlatformDataFromOwner()">♻️ إعادة ضبط الكل</button>
+          <button type="button" class="btn" onclick="syncFromSupabaseCloud(true)">🔄 مزامنة Supabase</button>
+          <button type="button" class="btn" onclick="exportPublishedJson()">⬇️ تصدير JSON</button>
+          <label class="btn" style="cursor:pointer;">
+            ⬆️ استيراد JSON
+            <input type="file" accept="application/json,.json" style="display:none;" onchange="importPublishedJson(event)" />
+          </label>
+          <button type="button" class="btn" onclick="lockOwnerStudio()">🔒 قفل اللوحة</button>
+        </div>
+      </div>
+
+      <div id="ownerAlert" class="notice"></div>
+      <div id="ownerGateContainer"></div>
+
+      <div class="owner-grid" id="ownerWorkspaceGrid" style="display:none;">
+        <form class="owner-card" id="ownerPublishForm" onsubmit="publishOwnerContent(event)">
+          <h3 style="margin-bottom:8px; font-size:0.9rem;">نشر درس / فيديو / ملف PDF / كورس جديد</h3>
+          <div class="form-grid-2">
+            <div class="field">
+              <label>المسار والقسم</label>
+              <select id="pubTrackId">
+                <option value="pc-learn">الكمبيوتر — التعليم والدروس</option>
+                <option value="pc-tasks">الكمبيوتر — التدريب والتاسكات</option>
+                <option value="coding-learn">البرمجة — التعليم والدروس</option>
+                <option value="coding-tasks">البرمجة — التدريب والتاسكات</option>
+                <option value="ai-learn">الذكاء الاصطناعي — التعليم والدروس</option>
+                <option value="ai-tasks">الذكاء الاصطناعي — التدريب والتاسكات</option>
+                <option value="english-learn">الإنجليزية — التعليم والدروس</option>
+                <option value="english-tasks">الإنجليزية — التدريب والتاسكات</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>نوع المادة</label>
+              <select id="pubContentType">
+                <option value="video">🎬 فيديو شرح</option>
+                <option value="pdf">📄 ملف PDF / مذكرة</option>
+                <option value="task">📝 تاسك / واجب عملي</option>
+                <option value="file">📦 ملف أو أداة إضافية</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field"><label>عنوان الدرس أو التاسك</label><input type="text" id="pubTitle" required placeholder="مثال: شرح أساسيات بايثون + ملخص PDF" /></div>
+          <div class="field"><label>وصف أو تعليمات للطلاب</label><textarea id="pubDesc" rows="2" placeholder="اكتب ملخص الدرس أو المطلوب..."></textarea></div>
+
+          <div class="form-grid-2">
+            <div class="field"><label>رابط فيديو (YouTube أو MP4)</label><input type="url" id="pubVideoUrl" placeholder="https://youtube.com/..." /></div>
+            <div class="field"><label>أو ملف فيديو من جهازك (يرفع لـ Storage)</label><input type="file" id="pubVideoFile" accept="video/*" /></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field"><label>ملف PDF (يرفع لـ Storage)</label><input type="file" id="pubPdfFile" accept="application/pdf,.pdf" /></div>
+            <div class="field"><label>ملف إضافي (يرفع لـ Storage)</label><input type="file" id="pubExtraFile" /></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="field">
+              <label>نوع التسعير</label>
+              <select id="pubPricingMode" onchange="toggleOwnerPublishPriceField()">
+                <option value="free">مجاني (Free)</option>
+                <option value="paid">مدفوع (Paid)</option>
+              </select>
+            </div>
+            <div class="field" id="pubPriceAmountField" style="display:none;">
+              <label>السعر</label>
+              <div style="display:flex; gap:6px;">
+                <input type="number" id="pubPriceAmount" min="1" step="0.01" placeholder="مثال: 29.99" />
+                <select id="pubPriceCurrency" style="max-width:85px;">
+                  <option value="USD">USD</option>
+                  <option value="EGP">EGP</option>
+                  <option value="SAR">SAR</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-success" style="width:100%; padding:8px;">🚀 نشر للطلاب وحفظه الآن</button>
+        </form>
+
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <div class="owner-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="font-size:0.88rem;">💰 التحكم في تسعير الكورسات (مجاني / مدفوع)</h3>
+              <span class="badge pc-badge">تحكم كامل</span>
+            </div>
+            <div id="ownerCoursePricingList" style="display:flex; flex-direction:column; gap:7px; max-height:240px; overflow-y:auto;"></div>
+          </div>
+
+          <div class="owner-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="font-size:0.88rem;">💳 تفعيل الكورسات المدفوعة للطلاب وتأكيد الفواتير</h3>
+              <span class="badge en-badge" id="pendingInvoicesBadge">0 معلّقة</span>
+            </div>
+            <div id="ownerInvoicesList" style="display:flex; flex-direction:column; gap:7px; max-height:220px; overflow-y:auto;"></div>
+          </div>
+
+          <div class="owner-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="font-size:0.88rem;">📦 المحتوى المنشور حالياً</h3>
+              <span class="badge pc-badge" id="publishedBadgeCount">0 عنصر</span>
+            </div>
+            <div id="publishedItemsList" style="display:flex; flex-direction:column; gap:7px; max-height:240px; overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-inner">
+      <div>
+        <strong style="font-size:1.05rem;">Codex<span style="color:#f59e0b;">ia</span></strong>
+        <p style="color:var(--text-muted); font-size:0.74rem; margin-top:5px; line-height:1.55;">
+          منصة تعليمية متكاملة للكمبيوتر والبرمجة والذكاء الاصطناعي واللغة الإنجليزية مع معمل تشغيل مباشر ولوحة متابعة للطلاب.
+        </p>
+        <div id="footerSocialLinks" style="display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;"></div>
+      </div>
+      <div>
+        <strong style="display:block; margin-bottom:6px; font-size:0.82rem;">أقسام المنصة</strong>
+        <ul class="footer-links">
+          <li><button onclick="switchView('home')">الرئيسية والمسارات</button></li>
+          <li><button onclick="switchView('courses')">الكورسات</button></li>
+          <li><button onclick="switchView('dashboard')">لوحة الطالب</button></li>
+          <li><button onclick="switchView('studio')">Codexia Studio</button></li>
+        </ul>
+      </div>
+      <div>
+        <strong style="display:block; margin-bottom:6px; font-size:0.82rem;">الدعم والسياسات</strong>
+        <ul class="footer-links">
+          <li><button onclick="switchView('support')">الدعم الفني والأسئلة الشائعة</button></li>
+          <li><button onclick="openLegalModal('terms')">الشروط والأحكام</button></li>
+          <li><button onclick="openLegalModal('privacy')">سياسة الخصوصية</button></li>
+          <li><button onclick="openLegalModal('policy')">سياسة المحتوى والاسترجاع</button></li>
+        </ul>
+      </div>
+      <div>
+        <strong style="display:block; margin-bottom:6px; font-size:0.82rem;">التواصل الرسمي</strong>
+        <ul class="footer-links">
+          <li><a href="mailto:support@codexia.dev">✉️ support@codexia.dev</a></li>
+          <li><a href="https://wa.me/201200958177" target="_blank" rel="noopener noreferrer">💬 واتساب وتليجرام: 01200958177</a></li>
+          <li><a href="https://www.facebook.com/share/1CPKQj7WbW/" target="_blank" rel="noopener noreferrer">📘 فيسبوك (Facebook)</a></li>
+          <li><a href="https://www.instagram.com/khaledhassan7856?bqrl=aHJiMTNna2J2a3Nq" target="_blank" rel="noopener noreferrer">📸 إنستغرام (Instagram)</a></li>
+          <li><a href="https://www.linkedin.com/in/khaled-hassan-31b765435" target="_blank" rel="noopener noreferrer">💼 لينكدإن (LinkedIn)</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+
+  <div class="modal-backdrop" id="authModal" onclick="if(event.target===this) closeModal('authModal')">
+    <div class="modal-card">
+      <button type="button" class="btn" style="position:absolute; top:10px; inset-inline-end:10px;" onclick="closeModal('authModal')">✕</button>
+      <div style="display:flex; gap:6px; margin-bottom:12px;">
+        <button type="button" class="btn btn-primary" id="tabLogin" onclick="setAuthTab('login')">🔑 تسجيل الدخول</button>
+        <button type="button" class="btn" id="tabRegister" onclick="setAuthTab('register')">➕ إنشاء حساب جديد</button>
+      </div>
+      <div id="authNotice" class="notice"></div>
+
+      <form id="loginForm" onsubmit="handleLoginSubmit(event)">
+        <div class="field"><label>البريد الإلكتروني</label><input type="email" id="loginEmail" required placeholder="student@example.com" /></div>
+        <div class="field"><label>كلمة المرور</label><input type="password" id="loginPassword" required placeholder="••••••••" /></div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding:8px;">دخول إلى حسابي</button>
+      </form>
+
+      <form id="registerForm" style="display:none;" onsubmit="handleRegisterSubmit(event)">
+        <div class="form-grid-3">
+          <div class="field"><label>الاسم الأول</label><input type="text" id="regFirstName" required /></div>
+          <div class="field"><label>الاسم الثاني</label><input type="text" id="regMiddleName" required /></div>
+          <div class="field"><label>الاسم الثالث</label><input type="text" id="regLastName" required /></div>
+        </div>
+        <div class="form-grid-2">
+          <div class="field"><label>رقم الهاتف</label><input type="tel" id="regPhone" required placeholder="01xxxxxxxxx" /></div>
+          <div class="field"><label>التخصص / المسار</label><input type="text" id="regMajor" required placeholder="حاسبات / برمجة / ذكاء اصطناعي" /></div>
+        </div>
+        <div class="field"><label>البريد الإلكتروني</label><input type="email" id="regEmail" required placeholder="name@example.com" /></div>
+        <div class="form-grid-2">
+          <div class="field"><label>كلمة المرور</label><input type="password" id="regPassword" required minlength="6" /></div>
+          <div class="field"><label>تأكيد كلمة المرور</label><input type="password" id="regConfirmPassword" required minlength="6" /></div>
+        </div>
+        <label style="display:flex; align-items:center; gap:6px; font-size:0.74rem; margin-bottom:10px; cursor:pointer;">
+          <input type="checkbox" required /> أوافق على الشروط والأحكام وسياسة الخصوصية وسياسة الاسترجاع
+        </label>
+        <button type="submit" class="btn btn-success" style="width:100%; padding:8px;">حفظ وإنشاء الحساب</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="courseModal" onclick="if(event.target===this) closeModal('courseModal')">
+    <div class="modal-card" id="courseModalBody"></div>
+  </div>
+
+  <div class="modal-backdrop" id="legalModal" onclick="if(event.target===this) closeModal('legalModal')">
+    <div class="modal-card">
+      <button type="button" class="btn" style="position:absolute; top:10px; inset-inline-end:10px;" onclick="closeModal('legalModal')">✕</button>
+      <span class="badge" id="legalModalTag">وثيقة قانونية</span>
+      <h3 id="legalModalTitle" style="margin:8px 0; font-size:0.96rem;"></h3>
+      <div id="legalModalBody" style="color:var(--text-muted); line-height:1.65; font-size:0.78rem; display:flex; flex-direction:column; gap:6px;"></div>
+    </div>
+  </div>
+
+  <script src="./js/config-and-data.js"></script>
+  <script src="./js/cloud-and-owner.js"></script>
+  <script src="./js/studio.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
