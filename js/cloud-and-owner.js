@@ -1,0 +1,1079 @@
+let state = {
+  lang: localStorage.getItem("codexia_ui_lang_v1") || "ar",
+  theme: localStorage.getItem("codexia_theme") || "dark",
+  view: "home",
+  auxMode: "spec",
+  dashTab: "overview",
+  divisionFilter: "all",
+  user: JSON.parse(localStorage.getItem("codexia_active_user") || "null"),
+  enrolledIds: JSON.parse(localStorage.getItem("codexia_enrolled_ids") || "[]"),
+  paidUnlockedIds: JSON.parse(localStorage.getItem("codexia_paid_unlocked_ids") || "[]"),
+  completedLessonIds: JSON.parse(localStorage.getItem("codexia_completed_lessons") || "[]"),
+  lessonWatchProgress: JSON.parse(localStorage.getItem("codexia_lesson_watch_v1") || "{}"),
+  invoicesByUser: JSON.parse(localStorage.getItem("codexia_invoices_by_user_v1") || '{"guest":[]}'),
+  quizzes: [
+    { id: "q1", title: "اختبار أساسيات الكمبيوتر والأمان", score: "92%", status: "مكتمل" },
+    { id: "q2", title: "تاسك تحليل جودة مخرجات AI", score: "قيد التنفيذ", status: "متاح في المعمل" }
+  ]
+};
+
+let supabaseClient = null;
+if (typeof PLATFORM_CONFIG !== "undefined" && PLATFORM_CONFIG.supabaseUrl && PLATFORM_CONFIG.supabaseAnonKey && window.supabase) {
+  try {
+    supabaseClient = window.supabase.createClient(PLATFORM_CONFIG.supabaseUrl, PLATFORM_CONFIG.supabaseAnonKey);
+  } catch {}
+}
+
+const OWNER_SESSION_KEY = "codexia_owner_creds_session_v3";
+const PUBLISHED_STORE_KEY = "codexia_published_items_v1";
+const CUSTOM_COURSE_PRICING_KEY = "codexia_custom_course_pricing_v1";
+const CODEXIA_HIDDEN_COURSES_KEY = "codexia_hidden_courses_v1";
+const OWNER_FIXED_PASSCODE = "7haled120Khaled2006";
+const CODEXIA_WHATSAPP_NUMBER = "201200958177";
+
+let _renderAllDebounceTimer = null;
+function scheduleRenderAllLight(delay = 80) {
+  if (_renderAllDebounceTimer) clearTimeout(_renderAllDebounceTimer);
+  _renderAllDebounceTimer = setTimeout(() => {
+    if (typeof renderAll === "function") renderAll();
+  }, delay);
+}
+
+function getHiddenCourseIds() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CODEXIA_HIDDEN_COURSES_KEY) || "[]");
+    return Array.isArray(raw) ? raw.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveHiddenCourseIds(ids) {
+  const unique = [...new Set((ids || []).map(String))];
+  localStorage.setItem(CODEXIA_HIDDEN_COURSES_KEY, JSON.stringify(unique));
+}
+
+function getInvoiceOwnerKey() {
+  return state.user && state.user.email ? String(state.user.email).trim().toLowerCase() : "guest";
+}
+function getUserInvoices() {
+  const key = getInvoiceOwnerKey();
+  if (!state.invoicesByUser || typeof state.invoicesByUser !== "object") state.invoicesByUser = { guest: [] };
+  if (!Array.isArray(state.invoicesByUser[key])) state.invoicesByUser[key] = [];
+  return state.invoicesByUser[key];
+}
+function addUserInvoice(inv) {
+  const key = getInvoiceOwnerKey();
+  const list = getUserInvoices();
+  const entry = { ...inv, ownerKey: key };
+  list.unshift(entry);
+  state.invoicesByUser[key] = list;
+  syncInvoiceToCloud(entry);
+}
+
+function persistState() {
+  localStorage.setItem("codexia_ui_lang_v1", state.lang);
+  localStorage.setItem("codexia_theme", state.theme);
+  localStorage.setItem("codexia_enrolled_ids", JSON.stringify(state.enrolledIds || []));
+  localStorage.setItem("codexia_paid_unlocked_ids", JSON.stringify(state.paidUnlockedIds || []));
+  localStorage.setItem("codexia_completed_lessons", JSON.stringify(state.completedLessonIds || []));
+  localStorage.setItem("codexia_lesson_watch_v1", JSON.stringify(state.lessonWatchProgress || {}));
+  localStorage.setItem("codexia_invoices_by_user_v1", JSON.stringify(state.invoicesByUser || { guest: [] }));
+  if (state.user) localStorage.setItem("codexia_active_user", JSON.stringify(state.user));
+  else localStorage.removeItem("codexia_active_user");
+  syncProgressToCloud();
+}
+
+async function syncProgressToCloud(targetOwnerKey = null) {
+  if (!supabaseClient || !PLATFORM_CONFIG.progressTable) return;
+  const ownerKey = targetOwnerKey || getInvoiceOwnerKey();
+  const hud = typeof getHudStats === "function" ? getHudStats() : {};
+  try {
+    await supabaseClient.from(PLATFORM_CONFIG.progressTable).upsert({
+      owner_key: ownerKey,
+      enrolled_ids: state.enrolledIds,
+      completed_lesson_ids: state.completedLessonIds,
+      lesson_watch_progress: state.lessonWatchProgress || {},
+      hud_stats: hud,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "owner_key" });
+  } catch {}
+}
+
+async function syncInvoiceToCloud(inv) {
+  if (!supabaseClient || !inv || !PLATFORM_CONFIG.invoicesTable) return;
+  try {
+    const payload = {
+      invoice_number: inv.invoiceNumber,
+      owner_key: String(inv.ownerKey || getInvoiceOwnerKey()).trim().toLowerCase(),
+      course_id: inv.courseId,
+      course_title: inv.courseTitle,
+      amount: inv.amount,
+      status: inv.status,
+      created_label: inv.date,
+      updated_at: new Date().toISOString()
+    };
+    const { error } = await supabaseClient
+      .from(PLATFORM_CONFIG.invoicesTable)
+      .upsert(payload, { onConflict: "invoice_number" });
+    if (error && typeof showNotice === "function") {
+      showNotice("globalNotice", "warn", `تم حفظ الفاتورة محلياً، ولم يتم رفعها للسحابة: ${error.message}`);
+    }
+  } catch {}
+}
+
+async function syncHiddenCoursesToCloud(hiddenIds) {
+  if (!supabaseClient || !PLATFORM_CONFIG.pricingTable) return;
+  const list = Array.from(new Set((hiddenIds || []).map(String)));
+  try {
+    await supabaseClient.from(PLATFORM_CONFIG.pricingTable).upsert({
+      course_id: "__codexia_hidden_courses__",
+      is_paid: false,
+      amount: 0,
+      currency: JSON.stringify(list),
+      updated_at: new Date().toISOString()
+    }, { onConflict: "course_id" });
+  } catch {}
+}
+
+async function hydrateCloudStateOnStartup() {
+  if (!supabaseClient) return;
+  const ownerKey = getInvoiceOwnerKey();
+  const ownerUnlocked = typeof isOwnerUnlocked === "function" && isOwnerUnlocked();
+
+  try {
+    const tasks = [];
+
+    if (PLATFORM_CONFIG.supabaseTable) {
+      tasks.push(
+        supabaseClient.from(PLATFORM_CONFIG.supabaseTable).select("*").limit(100).then(({ data: pubRows }) => {
+          if (Array.isArray(pubRows) && pubRows.length > 0) {
+            const normalized = pubRows.map((r) => ({
+              id: r.id || ("pub_cloud_" + Math.random().toString(36).slice(2, 8)),
+              trackId: r.track_id || r.trackId || "pc-learn",
+              contentType: r.content_type || r.contentType || "video",
+              title: r.title || "محتوى منشور",
+              desc: r.description || r.desc || "",
+              pricingMode: r.pricing_mode || r.pricingMode || "free",
+              priceAmount: Number(r.price_amount || r.priceAmount || 0),
+              priceCurrency: r.price_currency || r.priceCurrency || "USD",
+              videoUrl: r.video_url || r.videoUrl || "",
+              videoAttachment: r.video_attachment || r.videoAttachment || null,
+              pdfAttachment: r.pdf_attachment || r.pdfAttachment || null,
+              extraAttachment: r.extra_attachment || r.extraAttachment || null,
+              createdAt: r.created_at ? new Date(r.created_at).toLocaleDateString() : (r.createdAt || new Date().toLocaleDateString())
+            }));
+            localStorage.setItem(PUBLISHED_STORE_KEY, JSON.stringify(normalized));
+          }
+        }).catch(() => {})
+      );
+    }
+
+    if (PLATFORM_CONFIG.pricingTable) {
+      tasks.push(
+        supabaseClient.from(PLATFORM_CONFIG.pricingTable).select("*").limit(100).then(({ data: pricingRows }) => {
+          if (Array.isArray(pricingRows) && pricingRows.length > 0) {
+            const pMap = getCustomCoursePricingMap();
+            pricingRows.forEach((pr) => {
+              if (!pr.course_id) return;
+              if (pr.course_id === "__codexia_hidden_courses__") {
+                try {
+                  const cloudHidden = JSON.parse(pr.currency || "[]");
+                  if (Array.isArray(cloudHidden)) {
+                    const mergedHidden = Array.from(new Set([...getHiddenCourseIds(), ...cloudHidden.map(String)]));
+                    saveHiddenCourseIds(mergedHidden);
+                  }
+                } catch {}
+                return;
+              }
+              pMap[pr.course_id] = {
+                isPaid: Boolean(pr.is_paid),
+                amount: Number(pr.amount || 0),
+                currency: pr.currency || "USD"
+              };
+            });
+            localStorage.setItem(CUSTOM_COURSE_PRICING_KEY, JSON.stringify(pMap));
+            applyCustomCoursePricingToInitialCourses();
+            if (typeof syncInitialCourses === "function") syncInitialCourses();
+          }
+        }).catch(() => {})
+      );
+    }
+
+    if (PLATFORM_CONFIG.progressTable) {
+      tasks.push(
+        supabaseClient
+          .from(PLATFORM_CONFIG.progressTable)
+          .select("*")
+          .eq("owner_key", ownerKey)
+          .limit(1)
+          .then(({ data: progRows }) => {
+            if (Array.isArray(progRows) && progRows[0]) {
+              const row = progRows[0];
+              if (Array.isArray(row.enrolled_ids) && row.enrolled_ids.length) {
+                state.enrolledIds = Array.from(new Set([...state.enrolledIds, ...row.enrolled_ids]));
+                state.paidUnlockedIds = Array.from(new Set([...(state.paidUnlockedIds || []), ...row.enrolled_ids]));
+              }
+              if (Array.isArray(row.completed_lesson_ids) && row.completed_lesson_ids.length) {
+                state.completedLessonIds = Array.from(new Set([...state.completed_lesson_ids, ...row.completed_lesson_ids]));
+              }
+              if (row.lesson_watch_progress && typeof row.lesson_watch_progress === "object") {
+                state.lessonWatchProgress = Object.assign({}, state.lessonWatchProgress, row.lesson_watch_progress);
+              }
+              if (row.hud_stats && typeof row.hud_stats === "object" && typeof saveHudStats === "function") {
+                const localHud = getHudStats();
+                saveHudStats({
+                  xp: Math.max(Number(localHud.xp || 0), Number(row.hud_stats.xp || 0)),
+                  streakDays: Math.max(Number(localHud.streakDays || 0), Number(row.hud_stats.streakDays || 0)),
+                  levelIdx: Math.max(Number(localHud.levelIdx || 0), Number(row.hud_stats.levelIdx || 0)),
+                  unlockedBadges: Math.max(Number(localHud.unlockedBadges || 0), Number(row.hud_stats.unlockedBadges || 0)),
+                  lastStreakClaim: row.hud_stats.lastStreakClaim || localHud.lastStreakClaim || ""
+                });
+              }
+            }
+          }).catch(() => {})
+      );
+    }
+
+    if (PLATFORM_CONFIG.invoicesTable) {
+      const invQuery = ownerUnlocked
+        ? supabaseClient.from(PLATFORM_CONFIG.invoicesTable).select("*").order("updated_at", { ascending: false }).limit(50)
+        : supabaseClient.from(PLATFORM_CONFIG.invoicesTable).select("*").eq("owner_key", ownerKey).limit(20);
+
+      tasks.push(
+        invQuery.then(({ data: invRows }) => {
+          if (Array.isArray(invRows) && invRows.length > 0) {
+            const grouped = Object.assign({}, state.invoicesByUser || {});
+            invRows.forEach((r) => {
+              const k = String(r.owner_key || "guest").trim().toLowerCase();
+              if (!Array.isArray(grouped[k])) grouped[k] = [];
+              const mappedInv = {
+                invoiceNumber: r.invoice_number,
+                courseId: r.course_id,
+                courseTitle: r.course_title,
+                amount: r.amount,
+                status: r.status,
+                studentName: k !== "guest" ? k.split("@")[0] : "طالب زائر",
+                studentEmail: k !== "guest" ? k : "غير مسجل (زائر)",
+                date: r.created_label || new Date().toLocaleDateString(),
+                ownerKey: k
+              };
+              const existsIdx = grouped[k].findIndex((item) => item.invoiceNumber === mappedInv.invoiceNumber);
+              if (existsIdx >= 0) grouped[k][existsIdx] = Object.assign({}, grouped[k][existsIdx], mappedInv);
+              else grouped[k].unshift(mappedInv);
+            });
+            state.invoicesByUser = grouped;
+            localStorage.setItem("codexia_invoices_by_user_v1", JSON.stringify(state.invoicesByUser));
+          }
+        }).catch(() => {})
+      );
+    }
+
+    await Promise.allSettled(tasks);
+  } catch {}
+}
+
+/* ---------------- OWNER AUTH (FIXED PASSCODE SESSION) ---------------- */
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function readOwnerSessionRecord() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(OWNER_SESSION_KEY) || "null");
+    if (!s || !s.token || !s.expiresAt) return null;
+    if (Date.now() >= Number(s.expiresAt)) {
+      sessionStorage.removeItem(OWNER_SESSION_KEY);
+      return null;
+    }
+    return s;
+  } catch { return null; }
+}
+
+function isOwnerUnlocked() { return Boolean(readOwnerSessionRecord()); }
+
+async function authenticateOwnerViaBackend(passcode) {
+  const trimmed = String(passcode || "").trim();
+  if (!trimmed) return { ok: false, message: "يرجى إدخال كلمة السر." };
+
+  if (trimmed === OWNER_FIXED_PASSCODE) {
+    return {
+      ok: true,
+      token: "local_owner_" + (await sha256Hex(trimmed + ":" + Date.now()))
+    };
+  }
+
+  return { ok: false, message: "كلمة السر غير صحيحة." };
+}
+
+async function handleOwnerHeaderClick() {
+  if (isOwnerUnlocked()) {
+    switchView("owner");
+    return;
+  }
+  switchView("owner");
+  showNotice("ownerAlert", "warn", "أدخل كلمة السر الثابتة لفتح لوحة المالك.");
+}
+
+function updateOwnerHeaderState() {
+  const unlocked = isOwnerUnlocked();
+  const navBtn = document.getElementById("navOwnerBtn");
+  const gateBtn = document.getElementById("btnOwnerGateToggle");
+  if (navBtn) navBtn.style.display = unlocked ? "inline-block" : "none";
+  if (gateBtn) {
+    gateBtn.textContent = unlocked ? "👑 لوحة المالك" : "🔐 دخول المالك";
+    gateBtn.classList.toggle("active-toggle", unlocked);
+  }
+}
+
+function renderOwnerGate() {
+  updateOwnerHeaderState();
+  const unlocked = isOwnerUnlocked();
+  const gateBox = document.getElementById("ownerGateContainer");
+  const workspace = document.getElementById("ownerWorkspaceGrid");
+  const topActions = document.getElementById("ownerTopActions");
+
+  if (workspace) workspace.style.display = unlocked ? "grid" : "none";
+  if (topActions) topActions.style.display = unlocked ? "flex" : "none";
+
+  if (unlocked) {
+    if (gateBox) gateBox.innerHTML = "";
+    renderPublishedFeed();
+    renderOwnerInvoicesManager();
+    renderCoursePricingManager();
+    injectDeleteButtonsOnce();
+    return;
+  }
+
+  if (gateBox) {
+    gateBox.innerHTML = `
+      <div class="owner-card" style="max-width:480px;">
+        <h3 style="margin-bottom:4px; font-size:0.92rem;">🔒 تسجيل دخول المالك</h3>
+        <p style="color:var(--text-muted); font-size:0.76rem; margin-bottom:10px;">أدخل كلمة السر الثابتة المحددة للوصول إلى لوحة إدارة المالك.</p>
+        <form onsubmit="verifyOwnerLogin(event)" autocomplete="off">
+          <div class="field"><label>كلمة السر</label><input type="password" id="ownerGatePass" required placeholder="أدخل كلمة السر" /></div>
+          <button type="submit" class="btn btn-success" style="width:100%; padding:8px;">🔓 تحقق ودخول لوحة المالك</button>
+        </form>
+      </div>
+    `;
+  }
+}
+
+async function verifyOwnerLogin(e) {
+  e.preventDefault();
+  const passInput = document.getElementById("ownerGatePass");
+  const pass = passInput?.value || "";
+  const authRes = await authenticateOwnerViaBackend(pass);
+  if (!authRes.ok) {
+    return showNotice("ownerAlert", "err", authRes.message || "كلمة سر المالك غير صحيحة.");
+  }
+  sessionStorage.setItem(OWNER_SESSION_KEY, JSON.stringify({
+    token: authRes.token,
+    expiresAt: Date.now() + 4 * 60 * 60 * 1000
+  }));
+  if (passInput) passInput.value = "";
+  showNotice("ownerAlert", "ok", "تم التحقق من كلمة السر وفتح لوحة المالك بنجاح.");
+  renderOwnerGate();
+}
+
+function lockOwnerStudio() {
+  sessionStorage.removeItem(OWNER_SESSION_KEY);
+  renderOwnerGate();
+}
+
+function getCustomCoursePricingMap() {
+  try {
+    const m = JSON.parse(localStorage.getItem(CUSTOM_COURSE_PRICING_KEY) || "{}");
+    return m && typeof m === "object" ? m : {};
+  } catch { return {}; }
+}
+
+function applyCustomCoursePricingToInitialCourses() {
+  const map = getCustomCoursePricingMap();
+  const pool = [
+    ...(Array.isArray(window.__CODEXIA_ALL_INITIAL_COURSES__) ? window.__CODEXIA_ALL_INITIAL_COURSES__ : []),
+    ...(typeof INITIAL_COURSES !== "undefined" && Array.isArray(INITIAL_COURSES) ? INITIAL_COURSES : [])
+  ];
+  pool.forEach((c) => {
+    if (c && Object.prototype.hasOwnProperty.call(map, c.id)) {
+      const entry = map[c.id];
+      c.price_cents = entry.isPaid ? Math.max(0, Math.round(Number(entry.amount || 0) * 100)) : 0;
+      c.currency = entry.currency || "USD";
+    }
+  });
+}
+
+function toggleOwnerPublishPriceField() {
+  const mode = document.getElementById("pubPricingMode")?.value || "free";
+  const box = document.getElementById("pubPriceAmountField");
+  if (box) box.style.display = mode === "paid" ? "block" : "none";
+}
+
+async function updateCoursePricingFromOwner(courseId) {
+  if (!isOwnerUnlocked()) return;
+  const modeSel = document.getElementById(`priceMode_${courseId}`);
+  const amtInp = document.getElementById(`priceAmt_${courseId}`);
+  const curSel = document.getElementById(`priceCur_${courseId}`);
+  const isPaid = modeSel?.value === "paid";
+  const amount = isPaid ? Math.max(0, Number(amtInp?.value || 0)) : 0;
+  const currency = curSel?.value || "USD";
+
+  const map = getCustomCoursePricingMap();
+  map[courseId] = { isPaid, amount, currency };
+  localStorage.setItem(CUSTOM_COURSE_PRICING_KEY, JSON.stringify(map));
+  applyCustomCoursePricingToInitialCourses();
+
+  if (supabaseClient && PLATFORM_CONFIG.pricingTable) {
+    try {
+      const { error } = await supabaseClient.from(PLATFORM_CONFIG.pricingTable).upsert({
+        course_id: courseId,
+        is_paid: isPaid,
+        amount,
+        currency,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "course_id" });
+      if (error) {
+        return showNotice("ownerAlert", "warn", `تم الحفظ محلياً لكن فشل الرفع لـ Supabase: ${error.message}`);
+      }
+    } catch (err) {
+      return showNotice("ownerAlert", "warn", `تم الحفظ محلياً وتعذر الاتصال بـ Supabase: ${err.message || err}`);
+    }
+  }
+
+  renderCoursePricingManager();
+  injectDeleteButtonsOnce();
+  if (typeof renderHomeDivisions === "function") renderHomeDivisions();
+  if (typeof renderCoursesCatalog === "function") renderCoursesCatalog();
+  showNotice("ownerAlert", "ok", isPaid ? `تم ضبط الكورس كمدفوع (${amount.toFixed(2)} ${currency}) ومزامنته سحابياً.` : "تم ضبط الكورس كمجاني ومزامنته سحابياً.");
+}
+
+function renderCoursePricingManager() {
+  const box = document.getElementById("ownerCoursePricingList");
+  if (!box) return;
+  const list = Array.isArray(window.__CODEXIA_ALL_INITIAL_COURSES__) ? window.__CODEXIA_ALL_INITIAL_COURSES__ : INITIAL_COURSES;
+  const hiddenSet = new Set(getHiddenCourseIds());
+  box.innerHTML = list.filter((c) => !hiddenSet.has(String(c.id))).map((c) => {
+    const isPaid = Number(c.price_cents || 0) > 0;
+    const priceVal = isPaid ? (c.price_cents / 100).toFixed(2) : "0.00";
+    return `
+      <div style="padding:8px 10px; border:1px solid var(--border); border-radius:9px; background:var(--bg-surface); display:flex; flex-direction:column; gap:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+          <strong style="font-size:0.78rem;">${escapeHtml(c.title_ar)}</strong>
+          <span class="badge ${isPaid ? "en-badge" : "pc-badge"}">${isPaid ? `${priceVal} ${c.currency}` : "مجاني"}</span>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <select id="priceMode_${c.id}" class="ctrl-select" onchange="document.getElementById('priceAmt_${c.id}').disabled = (this.value !== 'paid')">
+            <option value="free" ${!isPaid ? "selected" : ""}>مجاني</option>
+            <option value="paid" ${isPaid ? "selected" : ""}>مدفوع</option>
+          </select>
+          <input id="priceAmt_${c.id}" type="number" min="0" step="0.01" value="${priceVal}" ${!isPaid ? "disabled" : ""} style="width:90px; padding:4px 7px; border-radius:7px; border:1px solid var(--border); background:var(--bg-main); color:var(--text-main); font-size:0.74rem;" />
+          <select id="priceCur_${c.id}" class="ctrl-select">
+            <option value="USD" ${c.currency === "USD" ? "selected" : ""}>USD</option>
+            <option value="EGP" ${c.currency === "EGP" ? "selected" : ""}>EGP</option>
+            <option value="SAR" ${c.currency === "SAR" ? "selected" : ""}>SAR</option>
+          </select>
+          <button type="button" class="btn btn-primary" style="padding:4px 8px; font-size:0.7rem;" onclick="updateCoursePricingFromOwner('${c.id}')">حفظ التسعير</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+  injectDeleteButtonsOnce();
+}
+
+function getPublishedItems() {
+  try {
+    const list = JSON.parse(localStorage.getItem(PUBLISHED_STORE_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+
+function sanitizeFileName(name) {
+  return String(name || "file").replace(/[^a-zA-Z0-9._-]/g, "_");
+}
+
+async function uploadFileToStorageOrFallback(file, folder) {
+  if (!file) return null;
+  if (supabaseClient && PLATFORM_CONFIG.storageBucket) {
+    try {
+      const path = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${sanitizeFileName(file.name)}`;
+      const { error } = await supabaseClient.storage.from(PLATFORM_CONFIG.storageBucket).upload(path, file, { upsert: false });
+      if (!error) {
+        const { data: pubData } = supabaseClient.storage.from(PLATFORM_CONFIG.storageBucket).getPublicUrl(path);
+        if (pubData && pubData.publicUrl) {
+          return { name: file.name, url: pubData.publicUrl, storagePath: path, viaStorage: true };
+        }
+      }
+    } catch {}
+  }
+  return new Promise((resolve) => {
+    if (file.size > 3 * 1024 * 1024) {
+      return resolve({ name: file.name, url: null, oversized: true, viaStorage: false });
+    }
+    const r = new FileReader();
+    r.onload = () => resolve({ name: file.name, url: r.result, oversized: false, viaStorage: false });
+    r.onerror = () => resolve(null);
+    r.readAsDataURL(file);
+  });
+}
+
+async function publishOwnerContent(e) {
+  e.preventDefault();
+  if (!isOwnerUnlocked()) return;
+  const trackId = document.getElementById("pubTrackId").value;
+  const contentType = document.getElementById("pubContentType").value;
+  const title = document.getElementById("pubTitle").value.trim();
+  const desc = document.getElementById("pubDesc").value.trim();
+  const videoUrl = document.getElementById("pubVideoUrl").value.trim();
+  const pricingMode = document.getElementById("pubPricingMode")?.value || "free";
+  const priceAmt = pricingMode === "paid" ? Math.max(0, Number(document.getElementById("pubPriceAmount")?.value || 0)) : 0;
+  const priceCur = document.getElementById("pubPriceCurrency")?.value || "USD";
+
+  if (pricingMode === "paid") {
+    const map = getCustomCoursePricingMap();
+    map[trackId] = { isPaid: priceAmt > 0, amount: priceAmt, currency: priceCur };
+    localStorage.setItem(CUSTOM_COURSE_PRICING_KEY, JSON.stringify(map));
+    applyCustomCoursePricingToInitialCourses();
+    if (supabaseClient && PLATFORM_CONFIG.pricingTable) {
+      try {
+        await supabaseClient.from(PLATFORM_CONFIG.pricingTable).upsert({
+          course_id: trackId,
+          is_paid: priceAmt > 0,
+          amount: priceAmt,
+          currency: priceCur,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "course_id" });
+      } catch {}
+    }
+  }
+
+  const [videoAttachment, pdfAttachment, extraAttachment] = await Promise.all([
+    uploadFileToStorageOrFallback(document.getElementById("pubVideoFile").files[0], "videos"),
+    uploadFileToStorageOrFallback(document.getElementById("pubPdfFile").files[0], "pdfs"),
+    uploadFileToStorageOrFallback(document.getElementById("pubExtraFile").files[0], "attachments")
+  ]);
+
+  const newItem = {
+    id: "pub_" + Date.now(),
+    trackId,
+    contentType,
+    title,
+    desc: desc || "محتوى مضاف بواسطة فريق Codexia.",
+    pricingMode,
+    priceAmount: priceAmt,
+    priceCurrency: priceCur,
+    videoUrl,
+    videoAttachment,
+    pdfAttachment,
+    extraAttachment,
+    createdAt: new Date().toLocaleDateString()
+  };
+
+  const items = getPublishedItems();
+  items.unshift(newItem);
+  localStorage.setItem(PUBLISHED_STORE_KEY, JSON.stringify(items));
+
+  if (supabaseClient && PLATFORM_CONFIG.supabaseTable) {
+    try {
+      await supabaseClient.from(PLATFORM_CONFIG.supabaseTable).upsert({
+        id: newItem.id,
+        track_id: newItem.trackId,
+        content_type: newItem.contentType,
+        title: newItem.title,
+        description: newItem.desc,
+        pricing_mode: newItem.pricingMode,
+        price_amount: newItem.priceAmount,
+        price_currency: newItem.priceCurrency,
+        video_url: newItem.videoUrl,
+        video_attachment: newItem.videoAttachment,
+        pdf_attachment: newItem.pdfAttachment,
+        extra_attachment: newItem.extraAttachment,
+        created_at: new Date().toISOString()
+      });
+    } catch {}
+  }
+
+  e.target.reset();
+  toggleOwnerPublishPriceField();
+  showNotice("ownerAlert", "ok", `تم نشر "${title}" بنجاح.`);
+  renderPublishedFeed();
+  renderOwnerInvoicesManager();
+  renderCoursePricingManager();
+  scheduleRenderAllLight(60);
+}
+
+async function deletePublishedItem(id) {
+  if (!isOwnerUnlocked()) return;
+  if (typeof codexiaForceDeleteCourseEverywhere === "function") {
+    codexiaForceDeleteCourseEverywhere(id);
+  }
+  const items = getPublishedItems().filter((x) => x.id !== id);
+  localStorage.setItem(PUBLISHED_STORE_KEY, JSON.stringify(items));
+  if (supabaseClient && PLATFORM_CONFIG.supabaseTable) {
+    try { await supabaseClient.from(PLATFORM_CONFIG.supabaseTable).delete().eq("id", id); } catch {}
+  }
+  renderPublishedFeed();
+  renderOwnerInvoicesManager();
+  scheduleRenderAllLight(60);
+}
+
+function exportPublishedJson() {
+  const items = getPublishedItems();
+  const blob = new Blob([JSON.stringify({ platform: "Codexia", exportedAt: new Date().toISOString(), items }, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "codexia-content-backup.json"; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importPublishedJson(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(String(r.result || "{}"));
+      const list = Array.isArray(parsed) ? parsed : (parsed.items || []);
+      const existing = getPublishedItems();
+      list.forEach((it) => { if (it?.title) existing.unshift({ ...it, id: it.id || "pub_" + Date.now() }); });
+      localStorage.setItem(PUBLISHED_STORE_KEY, JSON.stringify(existing));
+      renderPublishedFeed();
+      scheduleRenderAllLight(60);
+      showNotice("ownerAlert", "ok", "تم استيراد نسخة JSON بنجاح.");
+    } catch { showNotice("ownerAlert", "err", "ملف JSON غير صالح."); }
+  };
+  r.readAsText(file);
+}
+
+async function syncFromSupabaseCloud(notify = false) {
+  if (!supabaseClient) {
+    if (notify) showNotice("ownerAlert", "warn", "Supabase غير مفعّل حالياً في env-config.js؛ البيانات محفوظة محلياً و JSON.");
+    return;
+  }
+  await hydrateCloudStateOnStartup();
+  renderPublishedFeed();
+  renderOwnerInvoicesManager();
+  renderCoursePricingManager();
+  scheduleRenderAllLight(60);
+  if (notify) showNotice("ownerAlert", "ok", "تمت المزامنة السحابية مع Supabase بنجاح.");
+}
+
+function renderPublishedFeed() {
+  const items = getPublishedItems();
+  const badge = document.getElementById("publishedBadgeCount");
+  if (badge) badge.textContent = `${items.length} عنصر`;
+  const box = document.getElementById("publishedItemsList");
+  if (!box) return;
+  if (!items.length) {
+    box.innerHTML = `<p style="color:var(--text-muted); font-size:0.76rem;">لا يوجد محتوى مضاف بعد.</p>`;
+    return;
+  }
+  box.innerHTML = items.map((it) => `
+    <div style="padding:9px 10px; border:1px solid var(--border); border-radius:9px; background:var(--bg-surface);">
+      <div style="display:flex; justify-content:space-between; gap:6px;">
+        <strong style="font-size:0.8rem;">${escapeHtml(it.title)}</strong>
+        <button type="button" class="btn" style="padding:2px 7px; font-size:0.68rem;" onclick="deletePublishedItem('${escapeHtml(it.id)}')">حذف</button>
+      </div>
+      <div style="font-size:0.7rem; color:var(--text-muted); margin:2px 0;">${escapeHtml(it.trackId)} • ${escapeHtml(it.createdAt)}</div>
+      <p style="font-size:0.74rem; color:var(--text-muted);">${escapeHtml(it.desc)}</p>
+    </div>
+  `).join("");
+}
+
+function getAllInvoicesFlat() {
+  const result = [];
+  if (!state.invoicesByUser || typeof state.invoicesByUser !== "object") return result;
+  Object.entries(state.invoicesByUser).forEach(([ownerKey, list]) => {
+    if (!Array.isArray(list)) return;
+    list.forEach((inv) => result.push({ ...inv, ownerKey: inv.ownerKey || ownerKey }));
+  });
+  return result.slice(0, 100);
+}
+
+function renderOwnerInvoicesManager() {
+  const box = document.getElementById("ownerInvoicesList");
+  const badge = document.getElementById("pendingInvoicesBadge");
+  if (!box) return;
+  const allInvs = getAllInvoicesFlat();
+  const pendingCount = allInvs.filter((i) => i.status !== "Paid" && i.status !== "Confirmed" && i.status !== "Enrolled").length;
+  if (badge) badge.textContent = `${pendingCount} معلّقة`;
+  if (!allInvs.length) {
+    box.innerHTML = `<p style="color:var(--text-muted); font-size:0.76rem;">لا توجد فواتير مسجلة حالياً.</p>`;
+    return;
+  }
+  box.innerHTML = allInvs.map((inv) => {
+    const isConfirmed = inv.status === "Paid" || inv.status === "Confirmed" || inv.status === "Enrolled";
+    const sName = inv.studentName || "غير محدد";
+    const sEmail = inv.studentEmail || inv.ownerKey || "guest";
+    return `
+      <div style="padding:8px 10px; border:1px solid var(--border); border-radius:9px; background:var(--bg-surface); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:0.76rem;">
+        <div>
+          <strong>${escapeHtml(inv.invoiceNumber)}</strong> — ${escapeHtml(inv.courseTitle)}
+          <div style="font-size:0.68rem; color:var(--text-muted);">
+            ${escapeHtml(inv.amount)} • ${escapeHtml(inv.date)}
+          </div>
+          <div style="font-size:0.68rem; color:var(--text-muted);">
+            الطالب: <strong>${escapeHtml(sName)}</strong> | الإيميل: <strong>${escapeHtml(sEmail)}</strong> | الحساب: <code>${escapeHtml(inv.ownerKey || "guest")}</code>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="badge pc-badge">${escapeHtml(inv.status)}</span>
+          ${
+            !isConfirmed
+              ? `<button type="button" class="btn btn-primary" style="padding:3px 8px; font-size:0.68rem;" onclick="activateInvoiceForStudent('${escapeHtml(inv.invoiceNumber)}')">تفعيل للطالب</button>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function resetAllPlatformDataFromOwner() {
+  if (!isOwnerUnlocked()) return;
+  state.enrolledIds = [];
+  state.paidUnlockedIds = [];
+  state.completedLessonIds = [];
+  state.lessonWatchProgress = {};
+  state.invoicesByUser = { guest: [] };
+  localStorage.removeItem(PUBLISHED_STORE_KEY);
+  localStorage.removeItem(CUSTOM_COURSE_PRICING_KEY);
+  localStorage.removeItem(CODEXIA_HIDDEN_COURSES_KEY);
+  persistState();
+  scheduleRenderAllLight(60);
+  renderPublishedFeed();
+  renderOwnerInvoicesManager();
+  renderCoursePricingManager();
+  showNotice("ownerAlert", "ok", "تمت إعادة ضبط البيانات بنجاح.");
+}
+
+/* ---------------- CODEXIA WHATSAPP PAID CHECKOUT & PER-STUDENT ACTIVATION ---------------- */
+function resolveCourseCheckoutMeta(courseIdOrObj) {
+  const courseObj = typeof courseIdOrObj === "object" && courseIdOrObj !== null ? courseIdOrObj : null;
+  const courseId = String(courseObj?.id || courseIdOrObj || "").trim();
+  const pricingMap = getCustomCoursePricingMap();
+  const customPrice = pricingMap && courseId && pricingMap[courseId] ? pricingMap[courseId] : null;
+  const pubItems = getPublishedItems();
+  const pubMatch = pubItems.find((item) => String(item.id) === courseId);
+
+  const baseCourse = typeof INITIAL_COURSES !== "undefined" && Array.isArray(INITIAL_COURSES)
+    ? INITIAL_COURSES.find((c) => String(c.id) === courseId)
+    : null;
+
+  let isPaid = false;
+  let amount = 0;
+  let currency = "USD";
+
+  if (customPrice) {
+    isPaid = Boolean(customPrice.isPaid) && Number(customPrice.amount || 0) > 0;
+    amount = Number(customPrice.amount || 0);
+    currency = customPrice.currency || "USD";
+  } else if (pubMatch && pubMatch.pricingMode === "paid") {
+    isPaid = Number(pubMatch.priceAmount || 0) > 0;
+    amount = Number(pubMatch.priceAmount || 0);
+    currency = pubMatch.priceCurrency || "USD";
+  } else if (baseCourse) {
+    isPaid = Number(baseCourse.price_cents || 0) > 0;
+    amount = Number(baseCourse.price_cents || 0) / 100;
+    currency = baseCourse.currency || "USD";
+  }
+
+  const title =
+    courseObj?.title_ar ||
+    courseObj?.title ||
+    pubMatch?.title ||
+    baseCourse?.title_ar ||
+    courseId ||
+    "كورس Codexia";
+
+  return {
+    courseId,
+    title,
+    isPaid,
+    amount,
+    currency,
+    formattedAmount: isPaid ? `${amount.toFixed(2)} ${currency}` : "مجاني"
+  };
+}
+
+function getStudentIdentityForCheckout() {
+  const ownerKey = getInvoiceOwnerKey();
+  const name =
+    (state.user && (state.user.full_name || state.user.name || state.user.fullName)) ||
+    (ownerKey !== "guest" ? ownerKey.split("@")[0] : "طالب زائر");
+  const email =
+    (state.user && state.user.email) ||
+    (ownerKey !== "guest" ? ownerKey : "غير مسجل (زائر)");
+
+  return {
+    name: String(name).trim(),
+    email: String(email).trim(),
+    ownerKey: String(ownerKey).trim()
+  };
+}
+
+function buildWhatsappOrderMessage({ invoiceNumber, courseMeta, student }) {
+  return [
+    "مرحباً فريق Codexia،",
+    "أود شراء الكورس التالي وتفعيله على حسابي:",
+    `• اسم الكورس: ${courseMeta.title}`,
+    `• معرّف الكورس: ${courseMeta.courseId}`,
+    `• السعر: ${courseMeta.formattedAmount}`,
+    `• رقم الفاتورة: ${invoiceNumber}`,
+    `• اسم الطالب: ${student.name}`,
+    `• البريد الإلكتروني في المنصة: ${student.email}`,
+    `• معرّف الحساب: ${student.ownerKey}`,
+    "",
+    "برجاء إرسال طرق الدفع المتاحة، وسأوافيكم بتأكيد الدفع لتفعيل الكورس لحسابي فقط."
+  ].join("\n");
+}
+
+function createWhatsappCheckoutUrl(messageText) {
+  const cleanPhone = String(CODEXIA_WHATSAPP_NUMBER || "").replace(/[^\d]/g, "");
+  const encoded = encodeURIComponent(messageText);
+  return cleanPhone
+    ? `https://wa.me/${cleanPhone}?text=${encoded}`
+    : `https://api.whatsapp.com/send?text=${encoded}`;
+}
+
+function requestPaidCourseViaWhatsapp(courseIdOrObj) {
+  const courseMeta = resolveCourseCheckoutMeta(courseIdOrObj);
+  const student = getStudentIdentityForCheckout();
+  const invoiceNumber =
+    "INV-" +
+    Date.now().toString().slice(-6) +
+    "-" +
+    Math.random().toString(36).slice(2, 5).toUpperCase();
+  const nowLabel = new Date().toLocaleString();
+
+  const invoiceRecord = {
+    invoiceNumber,
+    courseId: courseMeta.courseId,
+    courseTitle: courseMeta.title,
+    amount: courseMeta.formattedAmount,
+    status: "Pending WhatsApp Payment",
+    studentName: student.name,
+    studentEmail: student.email,
+    ownerKey: student.ownerKey,
+    date: nowLabel
+  };
+
+  addUserInvoice(invoiceRecord);
+  persistState();
+
+  const whatsappMessage = buildWhatsappOrderMessage({
+    invoiceNumber,
+    courseMeta,
+    student
+  });
+  const whatsappUrl = createWhatsappCheckoutUrl(whatsappMessage);
+
+  renderOwnerInvoicesManager();
+  window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+
+  return {
+    ok: true,
+    invoice: invoiceRecord,
+    whatsappUrl,
+    messageText: whatsappMessage
+  };
+}
+
+function canAccessPaidCourseDirectly(courseIdOrObj) {
+  const meta = resolveCourseCheckoutMeta(courseIdOrObj);
+  if (!meta.isPaid) return true;
+  if (isOwnerUnlocked()) return true;
+  return (Array.isArray(state.enrolledIds) && state.enrolledIds.includes(meta.courseId)) ||
+         (Array.isArray(state.paidUnlockedIds) && state.paidUnlockedIds.includes(meta.courseId));
+}
+
+function handleCourseAccessOrCheckout(courseIdOrObj, openCallback) {
+  const meta = resolveCourseCheckoutMeta(courseIdOrObj);
+  if (!meta.isPaid || canAccessPaidCourseDirectly(meta)) {
+    if (typeof openCallback === "function") return openCallback(courseIdOrObj);
+    return true;
+  }
+  return requestPaidCourseViaWhatsapp(courseIdOrObj);
+}
+
+async function activateInvoiceForStudent(invoiceNumber) {
+  if (!isOwnerUnlocked()) return;
+  const targetNum = String(invoiceNumber || "").trim();
+  let activatedCourseId = "";
+  let activatedOwnerKey = "";
+  let updatedInvoiceObj = null;
+
+  if (state.invoicesByUser && typeof state.invoicesByUser === "object") {
+    Object.entries(state.invoicesByUser).forEach(([ownerKey, list]) => {
+      if (!Array.isArray(list)) return;
+      state.invoicesByUser[ownerKey] = list.map((inv) => {
+        if (inv.invoiceNumber === targetNum) {
+          activatedCourseId = inv.courseId;
+          activatedOwnerKey = String(inv.ownerKey || ownerKey).trim().toLowerCase();
+          updatedInvoiceObj = { ...inv, status: "Confirmed" };
+          return updatedInvoiceObj;
+        }
+        return inv;
+      });
+    });
+  }
+
+  if (activatedCourseId) {
+    if (!Array.isArray(state.paidUnlockedIds)) state.paidUnlockedIds = [];
+    if (!state.paidUnlockedIds.includes(activatedCourseId)) {
+      state.paidUnlockedIds.push(activatedCourseId);
+    }
+    if (!Array.isArray(state.enrolledIds)) state.enrolledIds = [];
+    if (!state.enrolledIds.includes(activatedCourseId)) {
+      state.enrolledIds.push(activatedCourseId);
+    }
+
+    if (supabaseClient && PLATFORM_CONFIG.progressTable && activatedOwnerKey) {
+      try {
+        const { data: existingProg } = await supabaseClient
+          .from(PLATFORM_CONFIG.progressTable)
+          .select("enrolled_ids")
+          .eq("owner_key", activatedOwnerKey)
+          .limit(1);
+        const prevEnrolled = Array.isArray(existingProg?.[0]?.enrolled_ids) ? existingProg[0].enrolled_ids : [];
+        const nextEnrolled = Array.from(new Set([...prevEnrolled, activatedCourseId]));
+        await supabaseClient.from(PLATFORM_CONFIG.progressTable).upsert({
+          owner_key: activatedOwnerKey,
+          enrolled_ids: nextEnrolled,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "owner_key" });
+      } catch {}
+    }
+  }
+
+  if (supabaseClient && PLATFORM_CONFIG.invoicesTable && updatedInvoiceObj) {
+    try {
+      await supabaseClient
+        .from(PLATFORM_CONFIG.invoicesTable)
+        .update({ status: "Confirmed", updated_at: new Date().toISOString() })
+        .eq("invoice_number", targetNum);
+    } catch {}
+  }
+
+  persistState();
+  renderOwnerInvoicesManager();
+  scheduleRenderAllLight(60);
+  if (typeof showNotice === "function") {
+    showNotice("ownerAlert", "ok", `تم تأكيد الفاتورة ${targetNum} وتفعيل الكورس لحساب الطالب.`);
+  }
+}
+
+/* ---------------- FORCE DELETE COURSE FROM OWNER PANEL (INITIAL + PUBLISHED) ---------------- */
+function codexiaForceDeleteCourseEverywhere(courseId) {
+  const id = String(courseId || "").trim();
+  if (!id) return;
+
+  const hidden = getHiddenCourseIds();
+  if (!hidden.includes(id)) {
+    hidden.push(id);
+    saveHiddenCourseIds(hidden);
+    syncHiddenCoursesToCloud(hidden);
+  }
+
+  const filteredPub = getPublishedItems().filter((item) => String(item.id) !== id);
+  localStorage.setItem(PUBLISHED_STORE_KEY, JSON.stringify(filteredPub));
+
+  if (Array.isArray(state.enrolledIds)) {
+    state.enrolledIds = state.enrolledIds.filter((eid) => String(eid) !== id);
+  }
+  if (Array.isArray(state.paidUnlockedIds)) {
+    state.paidUnlockedIds = state.paidUnlockedIds.filter((eid) => String(eid) !== id);
+  }
+
+  if (supabaseClient && PLATFORM_CONFIG.supabaseTable) {
+    Promise.resolve()
+      .then(() => supabaseClient.from(PLATFORM_CONFIG.supabaseTable).delete().eq("id", id))
+      .catch(() => {});
+  }
+
+  if (typeof syncInitialCourses === "function") syncInitialCourses();
+  persistState();
+  renderCoursePricingManager();
+  renderPublishedFeed();
+  scheduleRenderAllLight(60);
+  if (typeof showNotice === "function") {
+    showNotice("ownerAlert", "ok", "تم حذف الكورس وإخفاؤه ومزامنته مع Supabase.");
+  }
+}
+
+function syncInitialCourses() {
+  if (typeof INITIAL_COURSES === "undefined" || !Array.isArray(INITIAL_COURSES)) return;
+  if (!window.__CODEXIA_ALL_INITIAL_COURSES__) {
+    window.__CODEXIA_ALL_INITIAL_COURSES__ = [...INITIAL_COURSES];
+  }
+  const hiddenSet = new Set(getHiddenCourseIds());
+  const fresh = window.__CODEXIA_ALL_INITIAL_COURSES__.filter((c) => !hiddenSet.has(String(c.id)));
+  INITIAL_COURSES.length = 0;
+  INITIAL_COURSES.push(...fresh);
+  applyCustomCoursePricingToInitialCourses();
+}
+
+(function patchCourseRenderingForHiddenIds() {
+  syncInitialCourses();
+  const _origRenderAll = typeof renderAll === "function" ? renderAll : null;
+  if (_origRenderAll) {
+    window.renderAll = function (...args) {
+      syncInitialCourses();
+      return _origRenderAll.apply(this, args);
+    };
+  }
+})();
+
+function injectDeleteButtonsOnce() {
+  const pricingList = document.getElementById("ownerCoursePricingList");
+  if (!pricingList) return;
+
+  const pool = [
+    ...(Array.isArray(window.__CODEXIA_ALL_INITIAL_COURSES__) ? window.__CODEXIA_ALL_INITIAL_COURSES__ : []),
+    ...(Array.isArray(INITIAL_COURSES) ? INITIAL_COURSES : []),
+    ...getPublishedItems()
+  ];
+
+  const saveButtons = Array.from(pricingList.querySelectorAll("button")).filter((btn) =>
+    (btn.textContent || "").includes("حفظ التسعير")
+  );
+
+  saveButtons.forEach((saveBtn) => {
+    const targetContainer = saveBtn.parentElement;
+    if (!targetContainer || targetContainer.querySelector(".codexia-delete-course-btn")) return;
+
+    const card = targetContainer.parentElement || targetContainer;
+    const clean = String(card.innerText || card.textContent || "").replace(/\s+/g, " ").trim();
+    const matched = pool.find((c) => {
+      if (!c) return false;
+      const t = String(c.title_ar || c.title || "").replace(/\s+/g, " ").trim();
+      const id = String(c.id || "").trim();
+      return (t && clean.includes(t)) || (id && clean.includes(id));
+    });
+
+    if (!matched || !matched.id) return;
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "btn codexia-delete-course-btn";
+    delBtn.textContent = "حذف";
+    delBtn.style.cssText =
+      "padding:4px 10px; font-size:0.75rem; font-weight:700; background:#dc2626; color:#ffffff; border:none; border-radius:6px; cursor:pointer; margin-right:6px;";
+
+    delBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      codexiaForceDeleteCourseEverywhere(matched.id);
+    });
+
+    targetContainer.appendChild(delBtn);
+  });
+}
+
+let _hasHydratedOnce = false;
+(async function autoHydrateOnLoad() {
+  if (_hasHydratedOnce) return;
+  _hasHydratedOnce = true;
+  await hydrateCloudStateOnStartup();
+  scheduleRenderAllLight(80);
+})();
