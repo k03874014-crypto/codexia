@@ -1,0 +1,21 @@
+{
+  "name": "Codexia | منصة الكمبيوتر والبرمجة والذكاء الاصطناعي واللغة الإنجليزية",
+  "short_name": "Codexia",
+  "description": "منصة تعليمية متكاملة للكمبيوتر والبرمجة والذكاء الاصطناعي واللغة الإنجليزية مع معمل تشغيل أكواد مباشر ولوحة متابعة للطلاب.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "lang": "ar",
+  "dir": "rtl",
+  "background_color": "#060b19",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon/icon-512.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
