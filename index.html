@@ -703,6 +703,7 @@
 
   <script src="./js/config-and-data.js"></script>
   <script src="./js/cloud-and-owner.js"></script>
+  <script src="./js/codexia-features.js"></script>
   <script src="./js/features-growth.js"></script>
   <script src="./js/features-learning.js"></script>
   <script src="./js/features-studio-portfolio.js"></script>
@@ -712,19 +713,33 @@
   <script>
     window.addEventListener('DOMContentLoaded', async () => {
       const params = new URLSearchParams(window.location.search);
+      const notify = (msg, type = 'info') => {
+        if (window.CodexiaNotifications && typeof CodexiaNotifications.showInAppToast === 'function') {
+          CodexiaNotifications.showInAppToast(msg, type);
+        } else if (typeof showNotice === 'function') {
+          showNotice('globalNotice', type === 'info' ? 'ok' : 'warn', msg);
+        }
+      };
 
-      // 1. فحص رابط التحقق من الشهادة (?verify=CX-XXXX)
-      const verifyCode = params.get('verify');
-      if (verifyCode && window.CodexiaGrowth) {
-        const res = await CodexiaGrowth.verifyCertificate(verifyCode);
-        if (res.valid) {
-          alert(`شهادة موثقة ✓\nالاسم: ${res.certificate.student_name}\nالمسار: ${res.certificate.track_title}\nالنسبة: ${res.certificate.score_percent}%`);
-        } else {
-          alert('عذراً، رقم التحقق غير موجود أو غير صحيح.');
+      if (params.get('view') === 'portfolio' && typeof switchAuxTool === 'function') {
+        switchAuxTool('portfolio');
+      }
+
+      const verifyCode = params.get('verify') || params.get('verify_cert');
+      if (verifyCode) {
+        if (window.CodexiaGrowth && typeof CodexiaGrowth.verifyCertificate === 'function') {
+          const res = await CodexiaGrowth.verifyCertificate(verifyCode);
+          if (res.valid) {
+            alert(`شهادة موثقة ✓\nالاسم: ${res.certificate.student_name}\nالمسار: ${res.certificate.track_title}\nالنسبة: ${res.certificate.score_percent}%`);
+          } else {
+            alert('عذراً، رقم التحقق غير موجود أو غير صحيح.');
+          }
+        } else if (window.CodexiaCertificates) {
+          const found = CodexiaCertificates.verify(verifyCode);
+          notify(found ? `شهادة موثقة: ${found.student_name} — ${found.track_title}` : `لم يتم العثور على شهادة بالكود ${verifyCode}.`, found ? 'info' : 'warn');
         }
       }
 
-      // 2. فحص رابط لقطة الكود القابلة للنسخ (?snippet=snip-XXXX)
       const snippetSlug = params.get('snippet');
       if (snippetSlug && window.CodexiaStudioPortfolio) {
         const snip = await CodexiaStudioPortfolio.loadSnippet(snippetSlug);
@@ -734,34 +749,44 @@
           const editor = document.getElementById('codeEditor');
           if (langSelect) langSelect.value = snip.language;
           if (editor) editor.value = snip.code;
-          if (window.CodexiaNotifications) {
-            CodexiaNotifications.showInAppToast(`تم تحميل لقطة كود: ${snip.title}`, 'info');
-          }
+          notify(`تم تحميل لقطة كود: ${snip.title}`, 'info');
         }
       }
 
-      // 3. تشغيل فحص تنبيهات الـ Streak وردود الدعم
       const userEmail = (window.currentUser && window.currentUser.email) || localStorage.getItem('codexia_user_email') || '';
-      if (window.CodexiaNotifications) {
+      if (window.CodexiaNotifications && typeof CodexiaNotifications.runNotificationChecks === 'function') {
         CodexiaNotifications.runNotificationChecks(userEmail);
+      } else if (window.CodexiaRetention) {
+        CodexiaRetention.checkStreakReminder();
+        CodexiaRetention.notifySupportReplies();
       }
 
-      // 4. عرض شارة حدود المحاكاة تلقائياً عند تغيير اللغة في Studio
       const langSelect = document.getElementById('languageSelect');
-      if (langSelect && window.CodexiaStudioPortfolio) {
-        langSelect.addEventListener('change', () => {
+      const applyRuntimeNotice = () => {
+        if (!langSelect) return;
+        const banner = document.getElementById('runtimeStatusBanner');
+        if (!banner) return;
+        if (window.CodexiaStudioPortfolio && typeof CodexiaStudioPortfolio.getSimulationNotice === 'function') {
           const info = CodexiaStudioPortfolio.getSimulationNotice(langSelect.value);
-          const banner = document.getElementById('runtimeStatusBanner');
-          if (banner && info.simulated) {
+          if (info.simulated) {
             banner.textContent = info.message;
             banner.style.display = 'block';
+          } else {
+            banner.style.display = 'none';
           }
-        });
+        } else if (window.CodexiaStudioUpgrade) {
+          const note = CodexiaStudioUpgrade.getRuntimeNote(langSelect.value);
+          banner.textContent = note.label;
+          banner.style.display = 'block';
+        }
+      };
+      if (langSelect) {
+        langSelect.addEventListener('change', applyRuntimeNotice);
+        applyRuntimeNotice();
       }
 
-      // 5. إضافة أزرار واجهة سريعة للميزات الجديدة بدون كسر التنسيق الحالي
       const studioToolbar = document.querySelector('#view-studio .project-toolbar > div:last-child');
-      if (studioToolbar && !document.getElementById('btnForkSnippet') && window.CodexiaStudioPortfolio) {
+      if (studioToolbar && !document.getElementById('btnForkSnippet')) {
         const forkBtn = document.createElement('button');
         forkBtn.type = 'button';
         forkBtn.id = 'btnForkSnippet';
@@ -771,27 +796,23 @@
           const code = (document.getElementById('codeEditor') || {}).value || '';
           const lang = (document.getElementById('languageSelect') || {}).value || 'javascript';
           const email = (window.currentUser && window.currentUser.email) || localStorage.getItem('codexia_user_email') || null;
-          const saved = await CodexiaStudioPortfolio.saveSnippet({
-            language: lang,
-            title: `Studio ${lang} snippet`,
-            code,
-            authorEmail: email
-          });
-          if (navigator.clipboard && saved.share_url) {
-            navigator.clipboard.writeText(saved.share_url).catch(() => {});
-          }
-          if (window.CodexiaNotifications) {
-            CodexiaNotifications.showInAppToast(`تم حفظ اللقطة ونسخ الرابط: ${saved.share_slug}`, 'info');
+          if (window.CodexiaStudioPortfolio && typeof CodexiaStudioPortfolio.saveSnippet === 'function') {
+            const saved = await CodexiaStudioPortfolio.saveSnippet({ language: lang, title: `Studio ${lang} snippet`, code, authorEmail: email });
+            if (navigator.clipboard && saved.share_url) navigator.clipboard.writeText(saved.share_url).catch(() => {});
+            notify(`تم حفظ اللقطة ونسخ الرابط: ${saved.share_slug}`, 'info');
+          } else if (window.CodexiaStudioUpgrade) {
+            const forked = CodexiaStudioUpgrade.forkSnippet({ title: `Studio ${lang} snippet`, code });
+            notify(`تم حفظ نسخة قابلة للتعديل (${forked.id})`, 'info');
           }
         };
         studioToolbar.appendChild(forkBtn);
       }
 
       const dashHost = document.getElementById('dashContentArea');
-      if (dashHost && !document.getElementById('cxCertAndWeakBox') && window.CodexiaGrowth && window.CodexiaLearning) {
+      if (dashHost && !document.getElementById('cxGrowthHubBox')) {
         const box = document.createElement('div');
-        box.id = 'cxCertAndWeakBox';
-        box.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-surface);display:flex;flex-direction:column;gap:10px;';
+        box.id = 'cxGrowthHubBox';
+        box.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-surface);display:flex;flex-direction:column;gap:12px;';
         box.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
@@ -800,30 +821,78 @@
             </div>
             <button type="button" class="btn btn-success" id="btnIssueCertUi">إصدار شهادة إتمام</button>
           </div>
+          <div id="cxCertAndWeakBox"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--border);">
+            <span class="badge pc-badge" id="cxReferralCodeBadge">كود الإحالة: --</span>
+            <input type="text" id="cxReferralInput" placeholder="أدخل كود صديق" style="max-width:170px;padding:5px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-main);" />
+            <button type="button" class="btn btn-primary" id="btnApplyReferral">تطبيق الإحالة</button>
+            <span id="cxReferralStatus" style="font-size:0.74rem;color:var(--text-muted);"></span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--border);">
+            <strong style="font-size:0.78rem;">🧠 مراجعة SRS المستحقة:</strong>
+            <span id="cxSrsDueCount" class="badge en-badge">0</span>
+            <button type="button" class="btn" id="btnSrsSpeak">🔊 نطق الكلمة</button>
+            <button type="button" class="btn btn-success" id="btnSrsGood">تذكرتها (1d→3d→7d)</button>
+          </div>
         `;
         dashHost.parentElement.appendChild(box);
 
         const email = (window.currentUser && window.currentUser.email) || localStorage.getItem('codexia_user_email') || '';
-        const weak = await CodexiaLearning.getWeakAreasForStudent(email, 3);
         const weakEl = document.getElementById('cxWeakAreasText');
-        if (weakEl && Array.isArray(weak) && weak.length) {
-          weakEl.textContent = 'أضعف 3 نقاط: ' + weak.map(w => `${w.label} (${w.errorRate}%)`).join(' • ');
+        if (window.CodexiaLearning && typeof CodexiaLearning.getWeakAreasForStudent === 'function') {
+          const weak = await CodexiaLearning.getWeakAreasForStudent(email, 3);
+          if (weakEl && Array.isArray(weak) && weak.length) {
+            weakEl.textContent = 'أضعف 3 نقاط: ' + weak.map(w => `${w.label} (${w.errorRate}%)`).join(' • ');
+          }
+        } else if (window.CodexiaQuestionBank && weakEl) {
+          const top3 = CodexiaQuestionBank.getTopWeakAreas(3);
+          weakEl.textContent = top3.length ? 'أضعف 3 نقاط: ' + top3.map(w => `${w.label} (${w.wrong}/${w.total})`).join(' • ') : 'لا توجد بيانات كافية بعد.';
         }
 
         const issueBtn = document.getElementById('btnIssueCertUi');
         if (issueBtn) {
           issueBtn.onclick = async () => {
-            const studentEmail = (window.currentUser && window.currentUser.email) || prompt('أدخل بريدك الإلكتروني للشهادة:');
-            const studentName = (window.currentUser && (window.currentUser.user_metadata?.full_name || window.currentUser.email)) || prompt('أدخل اسمك الكامل:');
-            if (!studentEmail || !studentName) return;
-            const cert = await CodexiaGrowth.issueCertificate({
-              studentEmail,
-              studentName,
-              trackTitle: 'Codexia Track',
-              scorePercent: 95
-            });
-            CodexiaGrowth.openPrintableCertificate(cert);
+            if (window.CodexiaGrowth && typeof CodexiaGrowth.issueCertificate === 'function') {
+              const studentEmail = (window.currentUser && window.currentUser.email) || prompt('أدخل بريدك الإلكتروني للشهادة:');
+              const studentName = (window.currentUser && (window.currentUser.user_metadata?.full_name || window.currentUser.email)) || prompt('أدخل اسمك الكامل:');
+              if (!studentEmail || !studentName) return;
+              const cert = await CodexiaGrowth.issueCertificate({ studentEmail, studentName, trackTitle: 'Codexia Track', scorePercent: 95 });
+              CodexiaGrowth.openPrintableCertificate(cert);
+            } else if (window.CodexiaCertificates) {
+              const res = await CodexiaCertificates.issue({ trackId: 'codexia-track', trackTitle: 'Codexia Track', scorePercent: 95 });
+              if (res.ok) CodexiaCertificates.downloadPng(res.cert);
+            }
           };
+        }
+
+        if (window.CodexiaReferrals) {
+          const mine = CodexiaReferrals.getMyCode();
+          const badge = document.getElementById('cxReferralCodeBadge');
+          if (badge) badge.textContent = `كود الإحالة: ${mine.code}`;
+          document.getElementById('btnApplyReferral')?.addEventListener('click', async () => {
+            const val = document.getElementById('cxReferralInput')?.value || '';
+            const res = await CodexiaReferrals.applyCode(val);
+            const st = document.getElementById('cxReferralStatus');
+            if (st) st.textContent = res.ok ? `تم التطبيق (+${res.state.bonusXp} XP / خصم ${res.state.discountPercent}%)` : res.message;
+          });
+        }
+
+        if (window.CodexiaSRS) {
+          const refreshSrs = () => {
+            const due = CodexiaSRS.dueItems();
+            const countEl = document.getElementById('cxSrsDueCount');
+            if (countEl) countEl.textContent = String(due.length);
+            return due;
+          };
+          refreshSrs();
+          document.getElementById('btnSrsSpeak')?.addEventListener('click', () => {
+            const first = refreshSrs()[0];
+            if (first) CodexiaSRS.speak(first.term);
+          });
+          document.getElementById('btnSrsGood')?.addEventListener('click', () => {
+            const first = refreshSrs()[0];
+            if (first) { CodexiaSRS.review(first.id, true); refreshSrs(); }
+          });
         }
       }
     });
@@ -837,3 +906,4 @@
   </script>
 </body>
 </html>
+
