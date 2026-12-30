@@ -703,8 +703,131 @@
 
   <script src="./js/config-and-data.js"></script>
   <script src="./js/cloud-and-owner.js"></script>
+  <script src="./js/features-growth.js"></script>
+  <script src="./js/features-learning.js"></script>
+  <script src="./js/features-studio-portfolio.js"></script>
+  <script src="./js/features-notifications.js"></script>
   <script src="./js/studio.js"></script>
   <script src="./js/app.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', async () => {
+      const params = new URLSearchParams(window.location.search);
+
+      // 1. فحص رابط التحقق من الشهادة (?verify=CX-XXXX)
+      const verifyCode = params.get('verify');
+      if (verifyCode && window.CodexiaGrowth) {
+        const res = await CodexiaGrowth.verifyCertificate(verifyCode);
+        if (res.valid) {
+          alert(`شهادة موثقة ✓\nالاسم: ${res.certificate.student_name}\nالمسار: ${res.certificate.track_title}\nالنسبة: ${res.certificate.score_percent}%`);
+        } else {
+          alert('عذراً، رقم التحقق غير موجود أو غير صحيح.');
+        }
+      }
+
+      // 2. فحص رابط لقطة الكود القابلة للنسخ (?snippet=snip-XXXX)
+      const snippetSlug = params.get('snippet');
+      if (snippetSlug && window.CodexiaStudioPortfolio) {
+        const snip = await CodexiaStudioPortfolio.loadSnippet(snippetSlug);
+        if (snip) {
+          if (typeof switchView === 'function') switchView('studio');
+          const langSelect = document.getElementById('languageSelect');
+          const editor = document.getElementById('codeEditor');
+          if (langSelect) langSelect.value = snip.language;
+          if (editor) editor.value = snip.code;
+          if (window.CodexiaNotifications) {
+            CodexiaNotifications.showInAppToast(`تم تحميل لقطة كود: ${snip.title}`, 'info');
+          }
+        }
+      }
+
+      // 3. تشغيل فحص تنبيهات الـ Streak وردود الدعم
+      const userEmail = (window.currentUser && window.currentUser.email) || localStorage.getItem('codexia_user_email') || '';
+      if (window.CodexiaNotifications) {
+        CodexiaNotifications.runNotificationChecks(userEmail);
+      }
+
+      // 4. عرض شارة حدود المحاكاة تلقائياً عند تغيير اللغة في Studio
+      const langSelect = document.getElementById('languageSelect');
+      if (langSelect && window.CodexiaStudioPortfolio) {
+        langSelect.addEventListener('change', () => {
+          const info = CodexiaStudioPortfolio.getSimulationNotice(langSelect.value);
+          const banner = document.getElementById('runtimeStatusBanner');
+          if (banner && info.simulated) {
+            banner.textContent = info.message;
+            banner.style.display = 'block';
+          }
+        });
+      }
+
+      // 5. إضافة أزرار واجهة سريعة للميزات الجديدة بدون كسر التنسيق الحالي
+      const studioToolbar = document.querySelector('#view-studio .project-toolbar > div:last-child');
+      if (studioToolbar && !document.getElementById('btnForkSnippet') && window.CodexiaStudioPortfolio) {
+        const forkBtn = document.createElement('button');
+        forkBtn.type = 'button';
+        forkBtn.id = 'btnForkSnippet';
+        forkBtn.className = 'preset-btn';
+        forkBtn.textContent = '🍴 نسخ وتعديل';
+        forkBtn.onclick = async () => {
+          const code = (document.getElementById('codeEditor') || {}).value || '';
+          const lang = (document.getElementById('languageSelect') || {}).value || 'javascript';
+          const email = (window.currentUser && window.currentUser.email) || localStorage.getItem('codexia_user_email') || null;
+          const saved = await CodexiaStudioPortfolio.saveSnippet({
+            language: lang,
+            title: `Studio ${lang} snippet`,
+            code,
+            authorEmail: email
+          });
+          if (navigator.clipboard && saved.share_url) {
+            navigator.clipboard.writeText(saved.share_url).catch(() => {});
+          }
+          if (window.CodexiaNotifications) {
+            CodexiaNotifications.showInAppToast(`تم حفظ اللقطة ونسخ الرابط: ${saved.share_slug}`, 'info');
+          }
+        };
+        studioToolbar.appendChild(forkBtn);
+      }
+
+      const dashHost = document.getElementById('dashContentArea');
+      if (dashHost && !document.getElementById('cxCertAndWeakBox') && window.CodexiaGrowth && window.CodexiaLearning) {
+        const box = document.createElement('div');
+        box.id = 'cxCertAndWeakBox';
+        box.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-surface);display:flex;flex-direction:column;gap:10px;';
+        box.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <strong style="font-size:0.86rem;">🎓 الشهادات الموثقة وتحليل نقاط الضعف</strong>
+              <div id="cxWeakAreasText" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">جاري تحميل أضعف 3 نقاط...</div>
+            </div>
+            <button type="button" class="btn btn-success" id="btnIssueCertUi">إصدار شهادة إتمام</button>
+          </div>
+        `;
+        dashHost.parentElement.appendChild(box);
+
+        const email = (window.currentUser && window.currentUser.email) || localStorage.getItem('codexia_user_email') || '';
+        const weak = await CodexiaLearning.getWeakAreasForStudent(email, 3);
+        const weakEl = document.getElementById('cxWeakAreasText');
+        if (weakEl && Array.isArray(weak) && weak.length) {
+          weakEl.textContent = 'أضعف 3 نقاط: ' + weak.map(w => `${w.label} (${w.errorRate}%)`).join(' • ');
+        }
+
+        const issueBtn = document.getElementById('btnIssueCertUi');
+        if (issueBtn) {
+          issueBtn.onclick = async () => {
+            const studentEmail = (window.currentUser && window.currentUser.email) || prompt('أدخل بريدك الإلكتروني للشهادة:');
+            const studentName = (window.currentUser && (window.currentUser.user_metadata?.full_name || window.currentUser.email)) || prompt('أدخل اسمك الكامل:');
+            if (!studentEmail || !studentName) return;
+            const cert = await CodexiaGrowth.issueCertificate({
+              studentEmail,
+              studentName,
+              trackTitle: 'Codexia Track',
+              scorePercent: 95
+            });
+            CodexiaGrowth.openPrintableCertificate(cert);
+          };
+        }
+      }
+    });
+  </script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

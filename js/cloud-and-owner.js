@@ -1585,3 +1585,79 @@ window.toggleEnglishSubTrackField = toggleEnglishSubTrackField;
     });
   }
 })();
+
+
+/* ---------------- OWNER CAPSTONE, REFERRALS & CERTIFICATES ---------------- */
+async function fetchCapstoneSubmissionsForOwner() {
+  if (!supabaseClient || !PLATFORM_CONFIG?.capstonesTable) return [];
+  try {
+    const { data, error } = await supabaseClient
+      .from(PLATFORM_CONFIG.capstonesTable)
+      .select("*")
+      .order("submitted_at", { ascending: false })
+      .limit(50);
+    if (!error && Array.isArray(data)) return data;
+  } catch (err) {
+    console.warn("Capstone fetch failed:", err);
+  }
+  return [];
+}
+
+async function reviewCapstoneSubmission(submissionId, status, feedback = "") {
+  if (!isOwnerUnlocked() || !supabaseClient || !PLATFORM_CONFIG?.capstonesTable) return { ok: false };
+  try {
+    const { error } = await supabaseClient
+      .from(PLATFORM_CONFIG.capstonesTable)
+      .update({
+        status,
+        feedback,
+        reviewed_at: new Date().toISOString()
+      })
+      .eq("id", submissionId);
+    if (error) return { ok: false, error: error.message };
+    if (typeof showNotice === "function") {
+      showNotice("ownerAlert", "ok", `تم تحديث حالة مشروع Capstone إلى ${status}.`);
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  }
+}
+
+async function verifyOwnerReferralAndCertificate(codeOrVerify) {
+  if (!isOwnerUnlocked() || !supabaseClient) return { ok: false };
+  const clean = String(codeOrVerify || "").trim();
+  if (!clean) return { ok: false };
+  try {
+    if (PLATFORM_CONFIG?.certificatesTable) {
+      const { data: certs } = await supabaseClient
+        .from(PLATFORM_CONFIG.certificatesTable)
+        .select("*")
+        .eq("verify_code", clean)
+        .limit(1);
+      if (Array.isArray(certs) && certs[0]) {
+        return { ok: true, type: "certificate", record: certs[0] };
+      }
+    }
+    if (PLATFORM_CONFIG?.referralsTable) {
+      const { data: refs } = await supabaseClient
+        .from(PLATFORM_CONFIG.referralsTable)
+        .select("*")
+        .eq("referral_code", clean)
+        .limit(1);
+      if (Array.isArray(refs) && refs[0]) {
+        return { ok: true, type: "referral", record: refs[0] };
+      }
+    }
+  } catch (err) {
+    console.warn("Owner verify failed:", err);
+  }
+  return { ok: false };
+}
+
+window.CodexiaOwnerOps = {
+  fetchCapstoneSubmissionsForOwner,
+  reviewCapstoneSubmission,
+  verifyOwnerReferralAndCertificate
+};
+

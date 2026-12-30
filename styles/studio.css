@@ -73,3 +73,25 @@ pre#consoleOut {
   .sandbox-grid { grid-template-columns: 1fr; }
   .editor-col { border-right: none; border-bottom: 1px solid var(--border); }
 }
+
+/* Codexia Certificates, Weak Areas & Studio Snippet UI */
+#cxCertAndWeakBox {
+  backdrop-filter: blur(8px);
+}
+
+.cx-weak-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #fbbf24;
+}
+
+#btnForkSnippet {
+  border-color: rgba(56, 189, 248, 0.45);
+}

@@ -14,6 +14,13 @@ const PLATFORM_CONFIG = {
   pricingTable: "codexia_course_pricing",
   paymentMethodsTable: "codexia_payment_methods",
   hiddenCoursesTable: "codexia_hidden_courses",
+  certificatesTable: "codexia_certificates",
+  questionBankTable: "codexia_question_bank",
+  quizAttemptsTable: "codexia_quiz_attempts",
+  snippetsTable: "codexia_snippets",
+  referralsTable: "codexia_referrals",
+  capstonesTable: "codexia_capstone_submissions",
+  srsQueueTable: "codexia_srs_queue",
   enableFreshZeroResetOnce: false
 };
 
@@ -153,7 +160,12 @@ const I18N = {
 
 const STORAGE_KEYS = {
   hud: "codexia_hud_stats_v1",
-  quizHist: "codexia_instant_quiz_history_v1"
+  quizHist: "codexia_instant_quiz_history_v1",
+  appliedReferral: "codexia_applied_referral_v1",
+  completedLessons: "codexia_completed_lessons_v1",
+  quizAttemptsLocal: "codexia_quiz_attempts_local_v1",
+  streakState: "codexia_streak_state_v1",
+  seenTicketReplies: "codexia_seen_ticket_replies_v1"
 };
 
 if (PLATFORM_CONFIG.enableFreshZeroResetOnce) {
