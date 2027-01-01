@@ -210,16 +210,45 @@ function renderAuxToolView() {
   } else {
     badge.textContent = "ملف الأعمال العام";
     title.textContent = "ملف الأعمال والإنجازات العامة (Public Portfolio)";
-    desc.textContent = "ملخص المسارات الملتحق بها والدروس المكتملة ونتائج الامتحانات المحفوظة.";
+    desc.textContent = "مشاريع Studio المحفوظة، الشهادات الموثقة، والتحديات المحلولة.";
     const totalLessons = INITIAL_COURSES.reduce((s, c) => s + c.lessons.length, 0) + getActivePublishedItems().length;
     const pct = totalLessons ? Math.min(100, Math.round((state.completedLessonIds.length / totalLessons) * 100)) : 0;
+
+    let studioProjects = [];
+    let certs = [];
+    let challenges = [];
+    let forks = [];
+    try { studioProjects = JSON.parse(localStorage.getItem("codexia_studio_projects_v1") || "[]"); } catch {}
+    try { certs = JSON.parse(localStorage.getItem("codexia_issued_certs_v1") || "[]"); } catch {}
+    try { challenges = Object.keys(JSON.parse(localStorage.getItem("codexia_lesson_challenges_v1") || "{}")); } catch {}
+    try { forks = JSON.parse(localStorage.getItem("codexia_sandbox_forks_v1") || "[]"); } catch {}
+
     box.innerHTML = `
-      <p style="font-size:0.8rem;"><strong>الاسم:</strong> ${escapeHtml(state.user?.full_name || "طالب Codexia")}</p>
-      <p style="margin-top:4px; font-size:0.8rem;"><strong>نسبة الإنجاز:</strong> ${pct}% (${state.completedLessonIds.length} / ${totalLessons})</p>
-      <p style="margin-top:4px; font-size:0.8rem;"><strong>نقاط الخبرة (XP):</strong> ${getHudStats().xp} XP</p>
+      <p style="font-size:0.8rem;"><strong>الاسم:</strong> ${escapeHtml(state.user?.full_name || "طالب Codexia")} • <strong>نسبة الإنجاز:</strong> ${pct}% • <strong>XP:</strong> ${getHudStats().xp}</p>
+      <div class="cards-grid" style="margin-top:10px;">
+        <div class="course-card">
+          <h3>مشاريع Studio (${Array.isArray(studioProjects) ? studioProjects.length : 0})</h3>
+          ${(Array.isArray(studioProjects) && studioProjects.length)
+            ? studioProjects.slice(0, 5).map((p) => `<div style="font-size:0.76rem;">• ${escapeHtml(p.name || p.title || "مشروع")}</div>`).join("")
+            : `<p style="font-size:0.74rem; color:var(--text-muted);">لا توجد مشاريع محفوظة بعد.</p>`}
+        </div>
+        <div class="course-card">
+          <h3>الشهادات (${Array.isArray(certs) ? certs.length : 0})</h3>
+          ${(Array.isArray(certs) && certs.length)
+            ? certs.slice(0, 5).map((c) => `<div style="font-size:0.76rem;">• ${escapeHtml(c.track_title || c.verify_code || "شهادة")}</div>`).join("")
+            : `<p style="font-size:0.74rem; color:var(--text-muted);">لا توجد شهادات محفوظة بعد.</p>`}
+        </div>
+        <div class="course-card">
+          <h3>التحديات والنسخ (${challenges.length} / ${Array.isArray(forks) ? forks.length : 0})</h3>
+          ${challenges.length
+            ? challenges.slice(0, 5).map((id) => `<div style="font-size:0.76rem;">• ${escapeHtml(id)}</div>`).join("")
+            : `<p style="font-size:0.74rem; color:var(--text-muted);">لا توجد تحديات محلولة بعد.</p>`}
+        </div>
+      </div>
       <div style="margin-top:10px; display:flex; gap:6px; flex-wrap:wrap;">
         <button type="button" class="btn btn-primary" onclick="switchView('dashboard')">فتح لوحة الطالب الكاملة</button>
         <button type="button" class="btn" onclick="switchView('studio')">فتح المعمل</button>
+        <a class="btn" href="./verify.html" target="_blank" rel="noopener noreferrer">التحقق من شهادة</a>
       </div>
     `;
   }
@@ -583,6 +612,26 @@ function getEffectiveCoursePricing(courseId) {
   return { isPaid, amount, currency };
 }
 
+function buildCoursePaywallPreviewHtml(course, pricing) {
+  const firstLesson = Array.isArray(course?.lessons) && course.lessons[0]
+    ? course.lessons[0].title
+    : "الدرس 1: مقدمة عملية وبنية المسار";
+  const noteExcerpt = courseDesc(course) || "مقتطف مذكرة: فهم الأساسيات والحدود العملية قبل الترقية.";
+  const preview = window.CodexiaPaywallPreview?.buildPreview
+    ? window.CodexiaPaywallPreview.buildPreview(course)
+    : null;
+  const sampleQ = preview?.sampleQuiz?.q || "ما الهدف الأساسي من RLS في قواعد البيانات؟";
+
+  return `
+    <div class="notice show warn" style="margin-bottom:8px; display:grid; gap:5px;">
+      <div>🔒 <strong>معاينة ذكية قبل الدفع (${pricing.amount.toFixed(2)} ${escapeHtml(pricing.currency)})</strong></div>
+      <div style="font-size:0.74rem;">• <strong>أول درس مجاني (معاينة):</strong> ${escapeHtml(firstLesson)}</div>
+      <div style="font-size:0.74rem;">• <strong>مقتطف من المذكرة:</strong> ${escapeHtml(noteExcerpt)}</div>
+      <div style="font-size:0.74rem;">• <strong>عينة امتحان:</strong> ${escapeHtml(sampleQ)}</div>
+    </div>
+  `;
+}
+
 function renderOwnerCoursePricing() {
   const container = document.getElementById("ownerCoursePricingList");
   if (!container || typeof INITIAL_COURSES === "undefined") return;
@@ -884,7 +933,7 @@ function renderTrackPageSection() {
       ? (directPublished.length
           ? directPublished.map(renderPublishedItemCard).join("")
           : (!hasSubTracks ? `<p style="font-size:0.74rem; color:var(--text-muted);">لا توجد دروس منشورة في هذا الكورس حالياً.</p>` : ""))
-      : `<div class="notice show warn" style="margin-bottom:6px;">🔒 محتوى هذا الكورس (${allCoursePublishedCount} مادة/درس) مقفل لأن الكورس مدفوع (${pricing.amount.toFixed(2)} ${pricing.currency}). اضغط «شراء» لإتمام الدفع وتفعيل الكورس.</div>`;
+      : `${buildCoursePaywallPreviewHtml(course, pricing)}<div class="notice show warn" style="margin-bottom:6px;">🔒 محتوى هذا الكورس (${allCoursePublishedCount} مادة/درس) مقفل لأن الكورس مدفوع (${pricing.amount.toFixed(2)} ${pricing.currency}). اضغط «شراء» لإتمام الدفع وتفعيل الكورس.</div>`;
 
     const actionBtn = owned
       ? `<span class="badge pc-badge">✓ ملتحق ومفعّل</span>`
@@ -958,7 +1007,7 @@ function openTrackLessonPlayer(courseId, lessonId) {
 
   if (isCourseLockedForCurrentUser(courseId)) {
     const pricing = getEffectiveCoursePricing(courseId);
-    playerContainer.innerHTML = `<div class="notice show err">🔒 هذا الكورس مدفوع (${pricing.amount.toFixed(2)} ${pricing.currency}) ومغلق تماماً قبل الشراء وتأكيد الفاتورة.</div>`;
+    playerContainer.innerHTML = `${buildCoursePaywallPreviewHtml(course, pricing)}<div class="notice show err">🔒 هذا الكورس مدفوع (${pricing.amount.toFixed(2)} ${pricing.currency}) ومغلق تماماً قبل الشراء وتأكيد الفاتورة.</div>`;
     return;
   }
 
@@ -1023,6 +1072,11 @@ function markLessonCompletedInTrack(lessonId, courseId) {
   flushLessonWatchSave();
   if (isCourseLockedForCurrentUser(courseId)) {
     return showNotice("globalNotice", "err", "🔒 لا يمكن إتمام درس في كورس مدفوع قبل تفعيله.");
+  }
+  if (window.CodexiaLessonGate && typeof window.CodexiaLessonGate.hasAnyChallengeForLesson === "function") {
+    if (window.CodexiaLessonGate.hasAnyChallengeForLesson(courseId, lessonId) && !window.CodexiaLessonGate.canComplete(courseId, lessonId)) {
+      return showNotice("globalNotice", "warn", "أكمل تحدي الدرس أولاً قبل احتساب الدرس مكتملاً.");
+    }
   }
   if (!state.enrolledIds.includes(courseId)) state.enrolledIds.push(courseId);
   if (!state.completedLessonIds.includes(lessonId)) {

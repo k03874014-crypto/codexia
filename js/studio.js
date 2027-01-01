@@ -308,8 +308,21 @@ function saveCurrentProject() {
   syncEditorToActiveFile();
   try {
     const saved = JSON.parse(localStorage.getItem("codexia_projects_v1") || "{}");
-    saved[projectState.name] = { ...projectState, savedAt: new Date().toLocaleString() };
+    const entry = { ...projectState, savedAt: new Date().toLocaleString() };
+    saved[projectState.name] = entry;
     localStorage.setItem("codexia_projects_v1", JSON.stringify(saved));
+
+    const list = JSON.parse(localStorage.getItem("codexia_studio_projects_v1") || "[]");
+    const arr = Array.isArray(list) ? list.filter((p) => p && p.name !== projectState.name) : [];
+    arr.unshift({
+      name: projectState.name,
+      title: projectState.name,
+      activeFile: projectState.activeFile,
+      filesCount: Object.keys(projectState.files || {}).length,
+      savedAt: entry.savedAt
+    });
+    localStorage.setItem("codexia_studio_projects_v1", JSON.stringify(arr.slice(0, 30)));
+
     if (typeof showNotice === "function") showNotice("globalNotice", "ok", `تم حفظ المشروع "${projectState.name}" محلياً.`);
   } catch {
     if (typeof showNotice === "function") showNotice("globalNotice", "err", "تعذر حفظ المشروع محلياً.");

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>التحقق من شهادة وملف أعمال Codexia</title>
+  <script src="./env-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root { --bg:#070d19; --card:#0f172a; --border:#1e293b; --accent:#38bdf8; --ok:#34d399; --text:#f8fafc; --muted:#94a3b8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:'Cairo',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:grid; place-items:center; padding:24px; }
+    .box { width:100%; max-width:820px; background:var(--card); border:1px solid var(--border); border-radius:18px; padding:28px; }
+    .row { display:flex; gap:10px; margin:14px 0 16px; flex-wrap:wrap; }
+    input { flex:1; min-width:220px; padding:11px 14px; border-radius:10px; border:1px solid #334155; background:#020617; color:var(--text); font-size:1rem; }
+    button, a.btn { padding:10px 16px; border-radius:10px; border:0; cursor:pointer; font-family:inherit; font-weight:800; text-decoration:none; display:inline-flex; align-items:center; gap:6px; }
+    .primary { background:var(--accent); color:#020617; }
+    .success { background:var(--ok); color:#020617; }
+    .ghost { background:#1e293b; color:var(--text); }
+    .cert { border:3px solid var(--accent); border-radius:16px; padding:24px; background:linear-gradient(135deg,#070d19,#172554); display:none; }
+    .portfolio { border:1px solid #334155; border-radius:16px; padding:22px; background:#020617; display:none; margin-top:14px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px; margin-top:14px; }
+    .panel { background:#0f172a; border:1px solid var(--border); border-radius:12px; padding:14px; }
+    .code { font-family:monospace; color:#93c5fd; font-size:0.95rem; }
+    .meta { color:var(--muted); font-size:0.9rem; margin-top:8px; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:18px; }
+    ul { margin:8px 0 0; padding-inline-start:18px; color:#e2e8f0; font-size:0.88rem; }
+    @media print { .no-print { display:none !important; } body { background:#fff; padding:0; } .box { border:0; } }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <div class="no-print">
+      <h1 style="margin:0 0 6px;">التحقق من شهادة أو ملف أعمال Codexia</h1>
+      <p style="margin:0; color:var(--muted); font-size:0.92rem;">ابحث برقم الشهادة (Verification ID) أو افتح رابط ملف الأعمال العام (<code>?portfolio=slug</code>).</p>
+      <div class="row">
+        <input id="codeInput" type="text" placeholder="رقم الشهادة (CDX-...) أو slug البورتفوليو" />
+        <button class="primary" onclick="lookupCert()">تحقق من شهادة</button>
+        <button class="ghost" onclick="lookupPortfolio()">عرض ملف أعمال</button>
+      </div>
+    </div>
+
+    <div id="statusMsg" style="color:#fbbf24; margin-bottom:12px;"></div>
+
+    <div id="certCard" class="cert">
+      <div style="font-size:0.85rem; color:#6ee7b7; font-weight:800;">✓ شهادة معتمدة ومُحققة</div>
+      <h2 id="certStudent" style="margin:10px 0 4px; font-size:1.7rem;"></h2>
+      <div id="certTrack" style="font-size:1.1rem; color:#e2e8f0;"></div>
+      <div id="certScore" class="meta"></div>
+      <div id="certCode" class="code" style="margin-top:14px;"></div>
+      <div id="certDate" class="meta"></div>
+      <div class="actions no-print">
+        <button class="success" onclick="window.print()">تحميل / طباعة PDF</button>
+        <a id="linkedinBtn" class="primary btn" target="_blank" rel="noopener noreferrer">مشاركة على LinkedIn</a>
+        <button class="ghost" onclick="copyCurrentUrl()">نسخ رابط التحقق</button>
+      </div>
+    </div>
+
+    <div id="portfolioCard" class="portfolio">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div>
+          <div style="font-size:0.82rem; color:#38bdf8; font-weight:800;">🌐 ملف أعمال عام موثق</div>
+          <h2 id="pfName" style="margin:4px 0 2px;"></h2>
+          <div id="pfHeadline" class="meta" style="margin:0;"></div>
+        </div>
+        <button class="ghost no-print" onclick="copyCurrentUrl()">نسخ رابط البورتفوليو</button>
+      </div>
+      <div class="grid">
+        <div class="panel">
+          <strong>مشاريع Studio</strong>
+          <ul id="pfProjects"></ul>
+        </div>
+        <div class="panel">
+          <strong>الشهادات الصادرة</strong>
+          <ul id="pfCerts"></ul>
+        </div>
+        <div class="panel">
+          <strong>التحديات المحلولة</strong>
+          <ul id="pfChallenges"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CERT_KEY = "codexia_issued_certs_v1";
+    const PROJECTS_KEY = "codexia_studio_projects_v1";
+    const CHALLENGES_KEY = "codexia_lesson_challenges_v1";
+
+    function getSb() {
+      const url = window.ENV_CONFIG?.SUPABASE_URL || window.SUPABASE_URL;
+      const key = window.ENV_CONFIG?.SUPABASE_ANON_KEY || window.SUPABASE_ANON_KEY;
+      if (window.supabase && url && key) return window.supabase.createClient(url, key);
+      return null;
+    }
+
+    function fillList(elId, items, formatter, emptyText) {
+      const el = document.getElementById(elId);
+      const arr = Array.isArray(items) ? items : [];
+      if (!arr.length) {
+        el.innerHTML = `<li style="color:#94a3b8;">${emptyText}</li>`;
+        return;
+      }
+      el.innerHTML = arr.slice(0, 8).map(item => `<li>${formatter(item)}</li>`).join("");
+    }
+
+    function renderCert(cert) {
+      const card = document.getElementById("certCard");
+      const status = document.getElementById("statusMsg");
+      if (!cert) {
+        card.style.display = "none";
+        status.textContent = "لم يتم العثور على شهادة بهذا الرقم.";
+        return;
+      }
+      status.textContent = "";
+      card.style.display = "block";
+      document.getElementById("certStudent").textContent = cert.student_name || "طالب Codexia";
+      document.getElementById("certTrack").textContent = `المسار: ${cert.track_title || "Codexia Track"}`;
+      document.getElementById("certScore").textContent = `الدرجة: ${cert.score_pct ?? cert.score_percent ?? 100}%`;
+      document.getElementById("certCode").textContent = `Verification ID: ${cert.verify_code}`;
+      document.getElementById("certDate").textContent = `تاريخ الإصدار: ${cert.issued_at || ""}`;
+      const shareUrl = `${location.origin}${location.pathname}?code=${encodeURIComponent(cert.verify_code)}`;
+      const summary = encodeURIComponent(`حصلت على شهادة ${cert.track_title} برقم تحقق ${cert.verify_code}`);
+      document.getElementById("linkedinBtn").href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareUrl)}&summary=${summary}`;
+    }
+
+    function renderPortfolio(pf) {
+      const card = document.getElementById("portfolioCard");
+      const status = document.getElementById("statusMsg");
+      if (!pf) {
+        card.style.display = "none";
+        status.textContent = "لم يتم العثور على ملف أعمال عام بهذا المعرّف.";
+        return;
+      }
+      status.textContent = "";
+      card.style.display = "block";
+      document.getElementById("pfName").textContent = pf.student_name || pf.slug;
+      document.getElementById("pfHeadline").textContent = pf.headline || "Codexia Verified Builder";
+      fillList("pfProjects", pf.projects_json, p => typeof p === "string" ? p : (p.name || p.title || "مشروع"), "لا توجد مشاريع منشورة");
+      fillList("pfCerts", pf.certs_json, c => `${c.track_title || "شهادة"} — <code>${c.verify_code || ""}</code>`, "لا توجد شهادات");
+      fillList("pfChallenges", pf.challenges_json, ch => `<code>${ch}</code>`, "لا توجد تحديات مسجلة");
+    }
+
+    async function lookupCert(forcedCode) {
+      const code = String(forcedCode || document.getElementById("codeInput").value || "").trim().toUpperCase();
+      if (!code) return;
+      document.getElementById("codeInput").value = code;
+      const sb = getSb();
+      if (sb) {
+        const { data } = await sb.from("codexia_certificates").select("*").eq("verify_code", code).maybeSingle();
+        if (data) return renderCert(data);
+      }
+      const localList = JSON.parse(localStorage.getItem(CERT_KEY) || "[]");
+      const found = Array.isArray(localList) ? localList.find(c => String(c.verify_code || "").toUpperCase() === code) : null;
+      renderCert(found || null);
+    }
+
+    async function lookupPortfolio(forcedSlug) {
+      const slug = String(forcedSlug || document.getElementById("codeInput").value || "").trim().toLowerCase();
+      if (!slug) return;
+      document.getElementById("codeInput").value = slug;
+      const sb = getSb();
+      if (sb) {
+        const { data } = await sb.from("codexia_public_portfolios").select("*").eq("slug", slug).maybeSingle();
+        if (data) return renderPortfolio(data);
+      }
+      const certs = JSON.parse(localStorage.getItem(CERT_KEY) || "[]");
+      const projects = JSON.parse(localStorage.getItem(PROJECTS_KEY) || "[]");
+      const challenges = Object.keys(JSON.parse(localStorage.getItem(CHALLENGES_KEY) || "{}"));
+      if (certs.length || projects.length || challenges.length) {
+        renderPortfolio({
+          slug,
+          student_name: "طالب Codexia (نسخة محلية)",
+          headline: "Codexia Verified Builder",
+          projects_json: projects,
+          certs_json: certs,
+          challenges_json: challenges
+        });
+      } else {
+        renderPortfolio(null);
+      }
+    }
+
+    function copyCurrentUrl() {
+      navigator.clipboard?.writeText(location.href);
+      document.getElementById("statusMsg").textContent = "تم نسخ الرابط.";
+    }
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("portfolio")) lookupPortfolio(params.get("portfolio"));
+    else if (params.get("code")) lookupCert(params.get("code"));
+  </script>
+</body>
+</html>

@@ -18,7 +18,7 @@
   <div class="kickoff-backdrop" id="kickoffModal">
     <div class="kickoff-card">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-        <span class="badge en-badge">👋 بطاقة الترحيب • Codexia</span>
+        <span class="badge en-badge">بطاقة الترحيب • Codexia</span>
         <button type="button" class="btn" onclick="finishKickoff(false)">تخطي والدخول مباشرة</button>
       </div>
       <div style="background:rgba(15, 23, 42, 0.78); border:1px solid rgba(56, 189, 248, 0.25); border-radius:12px; padding:12px; margin:10px 0;">
@@ -36,7 +36,7 @@
           <button type="button" class="btn" id="btnPrevTour" onclick="stepKickoffTour(-1)">السابق</button>
           <button type="button" class="btn btn-primary" id="btnNextTour" onclick="stepKickoffTour(1)">التالي ←</button>
         </div>
-        <button type="button" class="btn btn-success" onclick="finishKickoff(true)">ابدأ الآن وسجّل حسابك ✓</button>
+        <button type="button" class="btn btn-success" onclick="finishKickoff(true)">ابدأ الآن وسجّل حسابك</button>
       </div>
     </div>
   </div>
@@ -65,10 +65,10 @@
           <option value="ar">العربية (RTL)</option>
           <option value="en">English (LTR)</option>
         </select>
-        <button type="button" class="btn" id="btnOwnerGateToggle" style="display:none;" onclick="handleOwnerHeaderClick()">🔐 دخول المالك</button>
-        <button type="button" class="btn" onclick="openKickoffIntro()">👋 الجولة</button>
-        <button type="button" class="btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
-        <button type="button" class="btn btn-primary mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileNav()">☰ القائمة</button>
+        <button type="button" class="btn" id="btnOwnerGateToggle" style="display:none;" onclick="handleOwnerHeaderClick()">دخول المالك</button>
+        <button type="button" class="btn" onclick="openKickoffIntro()">الجولة</button>
+        <button type="button" class="btn" onclick="toggleTheme()" id="themeBtn">الوضع</button>
+        <button type="button" class="btn btn-primary mobile-menu-btn" id="mobileMenuBtn" onclick="toggleMobileNav()">القائمة</button>
       </div>
     </div>
 
@@ -83,8 +83,9 @@
           <button type="button" class="nav-btn" data-view="spec-lab" onclick="switchAuxTool('spec')">Spec-to-Code</button>
           <button type="button" class="nav-btn" data-view="socratic-lab" onclick="switchAuxTool('socratic')">المساعد السقراطي</button>
           <button type="button" class="nav-btn" data-view="portfolio-lab" onclick="switchAuxTool('portfolio')">ملف الأعمال العام</button>
+          <a class="nav-btn" href="./verify.html" target="_blank" rel="noopener noreferrer" style="text-decoration:none; display:inline-flex; align-items:center;">التحقق من شهادة</a>
           <button type="button" class="nav-btn" data-view="support" onclick="switchView('support')" data-i18n="navSupport">الدعم والأسئلة</button>
-          <button type="button" class="nav-btn" data-view="owner" id="navOwnerBtn" style="display:none;" onclick="switchView('owner')">👑 لوحة المالك</button>
+          <button type="button" class="nav-btn" data-view="owner" id="navOwnerBtn" style="display:none;" onclick="switchView('owner')">لوحة المالك</button>
         </nav>
       </div>
     </div>
@@ -97,7 +98,7 @@
       <div class="hud-strip">
         <div class="hud-card">
           <div class="hud-row">
-            <span class="hud-label">⚡ نقاط الخبرة</span>
+            <span class="hud-label">نقاط الخبرة</span>
             <span class="badge">مستوى <span id="hudLevelNum">1</span></span>
           </div>
           <div class="hud-row">
@@ -109,7 +110,7 @@
 
         <div class="hud-card">
           <div class="hud-row">
-            <span class="hud-label">🔥 سلسلة التعلم</span>
+            <span class="hud-label">سلسلة التعلم</span>
             <button type="button" class="btn" style="padding:2px 6px; font-size:0.66rem;" onclick="claimDailyStreak()">تسجيل اليوم</button>
           </div>
           <div>
@@ -120,7 +121,7 @@
 
         <div class="hud-card">
           <div class="hud-row">
-            <span class="hud-label">🎯 تقدم المستوى التلقائي</span>
+            <span class="hud-label">تقدم المستوى التلقائي</span>
             <span class="badge" id="hudAutoLevelPctBadge">0%</span>
           </div>
           <div>
@@ -132,7 +133,7 @@
 
         <div class="hud-card hud-pay-card">
           <div class="hud-row">
-            <span class="hud-label" style="color:#6ee7b7;">💳 الدفع والترقية</span>
+            <span class="hud-label" style="color:#6ee7b7;">الدفع والترقية</span>
             <button type="button" class="btn btn-success" style="padding:2px 7px; font-size:0.66rem;" onclick="switchView('courses')">اشترك</button>
           </div>
           <div>
@@ -150,14 +151,14 @@
         </div>
         <div style="display:flex; gap:5px; flex-wrap:wrap;">
           <button type="button" class="btn btn-primary" onclick="switchView('dashboard')" data-i18n="openDashboard">فتح لوحة الطالب</button>
-          <button type="button" class="btn" onclick="openKickoffIntro()">👋 بطاقة الترحيب</button>
+          <button type="button" class="btn" onclick="openKickoffIntro()">بطاقة الترحيب</button>
         </div>
       </div>
 
       <div class="showcase-split">
         <div class="hero-card">
           <div>
-            <span class="badge" style="margin-bottom:6px;">⚡ منصة Codexia الموحدة — دروس وتعلّم + امتحانات + معمل مباشر</span>
+            <span class="badge" style="margin-bottom:6px;">منصة Codexia الموحدة — دروس وتعلّم + امتحانات + معمل مباشر</span>
             <h1 data-i18n="heroTitle">ابدأ من <span>الكمبيوتر والبرمجة والذكاء الاصطناعي</span> وأتقن الإنجليزية</h1>
             <p data-i18n="heroDesc">تصفّح المسارات التعليمية وادخل مباشرة إلى كورسات كل مسار في صفحة منظمة، مع اختبارات إلكترونية وتشغيل مباشر للأكواد.</p>
             <div class="hero-kpis-row">
@@ -170,10 +171,11 @@
 
           <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             <button type="button" class="btn btn-primary" onclick="switchView('courses')" data-i18n="exploreCourses">دروس وتعلّم والمسارات</button>
-            <button type="button" class="btn btn-warn" onclick="switchView('exams')">📝 الامتحانات</button>
+            <button type="button" class="btn btn-warn" onclick="switchView('exams')">الامتحانات</button>
             <button type="button" class="btn btn-success" onclick="switchView('studio')" data-i18n="openStudio">افتح Codexia Studio</button>
-            <button type="button" class="btn" onclick="switchAuxTool('socratic')">🧠 المساعد السقراطي</button>
-            <button type="button" class="btn" onclick="switchAuxTool('portfolio')">🌐 ملف الأعمال العام</button>
+            <button type="button" class="btn" onclick="switchAuxTool('socratic')">المساعد السقراطي</button>
+            <button type="button" class="btn" onclick="switchAuxTool('portfolio')">ملف الأعمال العام</button>
+            <a class="btn" href="./verify.html" target="_blank" rel="noopener noreferrer">التحقق من شهادة / بورتفوليو</a>
           </div>
         </div>
 
@@ -181,7 +183,7 @@
           <div class="badges-panel">
             <div>
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <h3 style="font-size:0.86rem; font-weight:900;">🏅 شارات الإنجاز (Badges)</h3>
+                <h3 style="font-size:0.86rem; font-weight:900;">شارات الإنجاز (Badges)</h3>
                 <span style="font-size:0.72rem; font-weight:800; color:#f59e0b;" id="badgesProgressText">0 / 6</span>
               </div>
               <div id="homeBadgesList" style="display:flex; flex-wrap:wrap; gap:4px; margin-bottom:8px;"></div>
@@ -218,7 +220,7 @@
       <div class="instant-quiz-card exam-protected" id="instantQuizSection" oncopy="return handleExamCopyBlocked(event)" oncut="return handleExamCopyBlocked(event)" oncontextmenu="return handleExamCopyBlocked(event)">
         <div class="quiz-top-bar">
           <div>
-            <h3 style="font-size:0.96rem; font-weight:900;">📝 الامتحانات والتصحيح الإلكتروني الفوري</h3>
+            <h3 style="font-size:0.96rem; font-weight:900;">الامتحانات والتصحيح الإلكتروني الفوري</h3>
             <p style="color:var(--text-muted); font-size:0.74rem; margin-top:2px;">اختر إجاباتك ثم اضغط «تصحيح الامتحان وحفظ النتيجة» لتقييم الإجابات تلقائياً وعرض الشرح ومنح نقاط XP.</p>
           </div>
           <select id="instantQuizTopicSelect" class="ctrl-select" onchange="renderInstantQuizQuestions()">
@@ -234,14 +236,14 @@
           <strong style="font-size:0.78rem;" id="instantQuizAnsweredCount">تمت الإجابة على 0 / 4</strong>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="btn" onclick="resetInstantQuiz()">إعادة المحاولة</button>
-            <button type="button" class="btn btn-success" onclick="gradeInstantQuiz()">✓ تصحيح الامتحان وحفظ النتيجة</button>
+            <button type="button" class="btn btn-success" onclick="gradeInstantQuiz()">تصحيح الامتحان وحفظ النتيجة</button>
           </div>
         </div>
 
         <div id="instantQuizFeedbackBox" style="margin-top:8px;"></div>
 
         <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-          <strong style="font-size:0.74rem; color:var(--text-muted);">📁 سجل محاولات الامتحانات المحفوظة</strong>
+          <strong style="font-size:0.74rem; color:var(--text-muted);">سجل محاولات الامتحانات المحفوظة</strong>
           <button type="button" class="btn" style="padding:2px 7px; font-size:0.66rem; color:#fca5a5;" onclick="clearInstantQuizHistory()">مسح السجل</button>
         </div>
         <div id="instantQuizHistoryList" style="margin-top:6px; display:flex; flex-direction:column; gap:5px;"></div>
@@ -264,14 +266,14 @@
       <div class="section-header">
         <div>
           <h2 data-i18n="coursesTitle">دروس وتعلّم — المسارات والكورسات</h2>
-          <p style="color:var(--text-muted); font-size:0.76rem;">اختر مساراً لعرض كورساته داخل صفحة المسار أو فلتر الكورسات مباشرة. (يُتاح إتمام الدرس بعد المتابعة النشطة وتأكيد الفهم)</p>
+          <p style="color:var(--text-muted); font-size:0.76rem;">اختر مساراً لعرض كورساته داخل صفحة المسار أو فلتر الكورسات مباشرة.</p>
         </div>
         <div class="filter-chips">
           <button type="button" class="chip active" onclick="filterCourseDivision('all', this)">الكل</button>
-          <button type="button" class="chip" onclick="filterCourseDivision('english', this)">🇬🇧 الإنجليزية</button>
-          <button type="button" class="chip" onclick="filterCourseDivision('pc', this)">🖥️ أساسيات الكمبيوتر وطرق التشغيل</button>
-          <button type="button" class="chip" onclick="filterCourseDivision('coding', this)">💻 البرمجة</button>
-          <button type="button" class="chip" onclick="filterCourseDivision('ai', this)">🤖 الذكاء الاصطناعي</button>
+          <button type="button" class="chip" onclick="filterCourseDivision('english', this)">الإنجليزية</button>
+          <button type="button" class="chip" onclick="filterCourseDivision('pc', this)">أساسيات الكمبيوتر وطرق التشغيل</button>
+          <button type="button" class="chip" onclick="filterCourseDivision('coding', this)">البرمجة</button>
+          <button type="button" class="chip" onclick="filterCourseDivision('ai', this)">الذكاء الاصطناعي</button>
         </div>
       </div>
 
@@ -293,7 +295,7 @@
     <section id="view-exams" class="view-section">
       <div class="section-header">
         <div>
-          <h2>📝 الامتحانات</h2>
+          <h2>الامتحانات</h2>
           <p style="color:var(--text-muted); font-size:0.76rem;">جميع الامتحانات المنشورة والاختبارات الإلكترونية المتاحة في مكان واحد.</p>
         </div>
       </div>
@@ -322,11 +324,11 @@
             <strong id="dashSidebarName" style="display:block; font-size:0.84rem;">طالب Codexia</strong>
             <span id="dashSidebarEmail" style="font-size:0.7rem; color:var(--text-muted);">سجّل الدخول لحفظ التقدم سحابياً</span>
           </div>
-          <button type="button" class="dash-nav-btn active" data-dash="overview" onclick="switchDashTab('overview')">📊 نظرة عامة والتقدم</button>
-          <button type="button" class="dash-nav-btn" data-dash="my-courses" onclick="switchDashTab('my-courses')">📚 كورساتي ومساراتي</button>
-          <button type="button" class="dash-nav-btn" data-dash="payments" onclick="switchDashTab('payments')">💳 المدفوعات والفواتير</button>
-          <button type="button" class="dash-nav-btn" data-dash="quizzes" onclick="switchDashTab('quizzes')">📝 الامتحانات</button>
-          <button type="button" class="dash-nav-btn" data-dash="profile" onclick="switchDashTab('profile')">👤 الملف الشخصي</button>
+          <button type="button" class="dash-nav-btn active" data-dash="overview" onclick="switchDashTab('overview')">نظرة عامة والتقدم</button>
+          <button type="button" class="dash-nav-btn" data-dash="my-courses" onclick="switchDashTab('my-courses')">كورساتي ومساراتي</button>
+          <button type="button" class="dash-nav-btn" data-dash="payments" onclick="switchDashTab('payments')">المدفوعات والفواتير</button>
+          <button type="button" class="dash-nav-btn" data-dash="quizzes" onclick="switchDashTab('quizzes')">الامتحانات</button>
+          <button type="button" class="dash-nav-btn" data-dash="profile" onclick="switchDashTab('profile')">الملف الشخصي</button>
         </aside>
 
         <div class="dash-panel" id="dashContentArea"></div>
@@ -343,6 +345,8 @@
         <span class="badge" id="runtimeBadge">runtime: javascript</span>
       </div>
 
+      <div id="runtimeDisclosureBox" class="notice" style="margin-bottom:10px;"></div>
+
       <div class="studio-shell">
         <div class="studio-topbar">
           <div class="dots"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div>
@@ -355,12 +359,12 @@
               <option value="csharp">C# (Runner)</option>
               <option value="dart">Dart (Runner)</option>
             </select>
-            <button type="button" class="preset-btn active" id="btnPcSim" onclick="loadPreset('pcSim')">🖥️ PC System</button>
-            <button type="button" class="preset-btn" id="btnAlgo" onclick="loadPreset('algo')">🎮 Canvas Balls</button>
-            <button type="button" class="preset-btn" id="btnAi" onclick="loadPreset('ai')">🤖 AI Eval</button>
-            <button type="button" class="preset-btn" id="btnRag" onclick="loadPreset('rag')">🔎 RAG Search</button>
-            <button type="button" class="preset-btn" id="btnEnglish" onclick="loadPreset('english')">🇬🇧 English Lab</button>
-            <button type="button" class="preset-btn" id="btnArcade" onclick="loadPreset('arcade')">🏓 Arcade</button>
+            <button type="button" class="preset-btn active" id="btnPcSim" onclick="loadPreset('pcSim')">PC System</button>
+            <button type="button" class="preset-btn" id="btnAlgo" onclick="loadPreset('algo')">Canvas Balls</button>
+            <button type="button" class="preset-btn" id="btnAi" onclick="loadPreset('ai')">AI Eval</button>
+            <button type="button" class="preset-btn" id="btnRag" onclick="loadPreset('rag')">RAG Search</button>
+            <button type="button" class="preset-btn" id="btnEnglish" onclick="loadPreset('english')">English Lab</button>
+            <button type="button" class="preset-btn" id="btnArcade" onclick="loadPreset('arcade')">Arcade</button>
           </div>
         </div>
 
@@ -370,15 +374,15 @@
               <div class="file-tabs" id="projectFileTabs"></div>
               <div style="display:flex; gap:5px; flex-wrap:wrap;">
                 <button type="button" class="preset-btn" onclick="addProjectFile()">+ ملف</button>
-                <button type="button" class="preset-btn" onclick="saveCurrentProject()">💾 حفظ</button>
-                <button type="button" class="preset-btn" onclick="shareProjectLink()">🔗 مشاركة</button>
+                <button type="button" class="preset-btn" onclick="saveCurrentProject()">حفظ</button>
+                <button type="button" class="preset-btn" onclick="shareProjectLink()">مشاركة</button>
               </div>
             </div>
             <div class="pane-head"><span>Code Editor</span><span id="editorLangTag">JS</span></div>
             <textarea id="codeEditor" dir="ltr" spellcheck="false" oninput="syncEditorToActiveFile()"></textarea>
             <div class="grader-box" id="autoGraderBox" dir="rtl">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
-                <strong>🎯 تحدي واختبار تلقائي (Auto-Grading)</strong>
+                <strong>تحدي واختبار تلقائي (Auto-Grading)</strong>
                 <div style="display:flex; gap:5px; align-items:center;">
                   <select id="challengeSelect" class="ctrl-select" onchange="selectChallenge(this.value)">
                     <option value="sum">تحدي 1: دالة sum(a, b)</option>
@@ -387,7 +391,7 @@
                     <option value="maxArr">تحدي 4: دالة arrayMax(arr)</option>
                     <option value="pyMultiply">تحدي 5: دالة multiply_nums(a, b) في بايثون</option>
                   </select>
-                  <button type="button" class="btn btn-primary" style="padding:3px 8px; font-size:0.7rem;" onclick="runAutoGrader()">🧪 اختبر حلي</button>
+                  <button type="button" class="btn btn-primary" style="padding:3px 8px; font-size:0.7rem;" onclick="runAutoGrader()">اختبر حلي</button>
                 </div>
               </div>
               <p id="challengePrompt" style="color:#cbd5e1; margin-top:5px; line-height:1.5;"></p>
@@ -411,8 +415,8 @@
                 <div id="errorMessageText" style="margin-bottom:5px;"></div>
                 <pre id="errorSnippetBox" style="background:#020617; padding:5px 7px; border-radius:6px; color:#f8fafc; margin-bottom:6px; white-space:pre-wrap;"></pre>
                 <div style="display:flex; gap:5px;">
-                  <button type="button" class="btn btn-success" style="padding:3px 8px; font-size:0.68rem;" onclick="showErrorHint('fix')">🛠️ Fix Hint</button>
-                  <button type="button" class="btn btn-primary" style="padding:3px 8px; font-size:0.68rem;" onclick="showErrorHint('explain')">✨ Explain</button>
+                  <button type="button" class="btn btn-success" style="padding:3px 8px; font-size:0.68rem;" onclick="showErrorHint('fix')">Fix Hint</button>
+                  <button type="button" class="btn btn-primary" style="padding:3px 8px; font-size:0.68rem;" onclick="showErrorHint('explain')">Explain</button>
                 </div>
                 <div id="aiDeepExplainBox" style="display:none; margin-top:6px; padding:7px; border-radius:7px; background:rgba(139,92,246,0.16); color:#ede9fe; font-family:'Cairo',sans-serif;"></div>
               </div>
@@ -431,10 +435,10 @@
         <div class="studio-foot">
           <span id="statusLabel" style="font-size:0.74rem; color:#94a3b8; font-weight:800;">Ready</span>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button type="button" class="btn active-toggle" id="btnAutoClean" onclick="toggleAutoClean()">🧹 Auto-Clean: ON</button>
+            <button type="button" class="btn active-toggle" id="btnAutoClean" onclick="toggleAutoClean()">Auto-Clean: ON</button>
             <button type="button" class="btn" onclick="stopAllTimers()">Stop Timers</button>
             <button type="button" class="btn" onclick="copyStudioCode()">Copy Code</button>
-            <button type="button" class="btn btn-success" onclick="runUserCode()">▶ Run Now</button>
+            <button type="button" class="btn btn-success" onclick="runUserCode()">Run Now</button>
           </div>
         </div>
       </div>
@@ -492,18 +496,18 @@
     <section id="view-owner" class="view-section">
       <div class="section-header">
         <div>
-          <span class="badge en-badge">👑 لوحة إدارة المنصة</span>
+          <span class="badge en-badge">لوحة إدارة المنصة</span>
           <h2 style="margin-top:4px;">إدارة الدروس والامتحانات والكورسات للطلاب</h2>
         </div>
         <div id="ownerTopActions" style="display:none; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-warn" onclick="resetAllPlatformDataFromOwner()">♻️ إعادة ضبط الكل</button>
-          <button type="button" class="btn" onclick="syncFromSupabaseCloud(true)">🔄 مزامنة Supabase</button>
-          <button type="button" class="btn" onclick="exportPublishedJson()">⬇️ تصدير JSON</button>
+          <button type="button" class="btn btn-warn" onclick="resetAllPlatformDataFromOwner()">إعادة ضبط الكل</button>
+          <button type="button" class="btn" onclick="syncFromSupabaseCloud(true)">مزامنة Supabase</button>
+          <button type="button" class="btn" onclick="exportPublishedJson()">تصدير JSON</button>
           <label class="btn" style="cursor:pointer;">
-            ⬆️ استيراد JSON
+            استيراد JSON
             <input type="file" accept="application/json,.json" style="display:none;" onchange="importPublishedJson(event)" />
           </label>
-          <button type="button" class="btn" onclick="lockOwnerStudio()">🔒 قفل اللوحة</button>
+          <button type="button" class="btn" onclick="lockOwnerStudio()">قفل اللوحة</button>
         </div>
       </div>
 
@@ -528,20 +532,20 @@
               </select>
             </div>
             <div class="field" id="pubEnglishSubTrackField" style="display:none; grid-column: 1 / -1;">
-              <label>قسم الإنجليزي الفرعي (ينزل فين بالظبط؟)</label>
+              <label>قسم الإنجليزي الفرعي</label>
               <select id="pubSubTrack">
-                <option value="english-vocabulary">📚 دورة الكلمات (Vocabulary)</option>
-                <option value="english-grammar">📐 دورة القواعد (Grammar)</option>
-                <option value="english-idioms">💬 دورة المصطلحات والتعبيرات (Idioms)</option>
+                <option value="english-vocabulary">دورة الكلمات (Vocabulary)</option>
+                <option value="english-grammar">دورة القواعد (Grammar)</option>
+                <option value="english-idioms">دورة المصطلحات والتعبيرات (Idioms)</option>
               </select>
             </div>
             <div class="field">
               <label>نوع المادة</label>
               <select id="pubContentType">
-                <option value="video">🎬 فيديو شرح</option>
-                <option value="pdf">📄 ملف PDF / مذكرة</option>
-                <option value="exam">📝 امتحان / اختبار</option>
-                <option value="file">📦 ملف أو أداة إضافية</option>
+                <option value="video">فيديو شرح</option>
+                <option value="pdf">ملف PDF / مذكرة</option>
+                <option value="exam">امتحان / اختبار</option>
+                <option value="file">ملف أو أداة إضافية</option>
               </select>
             </div>
           </div>
@@ -551,11 +555,11 @@
 
           <div class="form-grid-2">
             <div class="field"><label>رابط فيديو أو امتحان خارجي</label><input type="url" id="pubVideoUrl" placeholder="https://..." /></div>
-            <div class="field"><label>أو ملف فيديو من جهازك (يرفع لـ Storage)</label><input type="file" id="pubVideoFile" accept="video/*" /></div>
+            <div class="field"><label>أو ملف فيديو من جهازك</label><input type="file" id="pubVideoFile" accept="video/*" /></div>
           </div>
           <div class="form-grid-2">
-            <div class="field"><label>ملف PDF (يرفع لـ Storage)</label><input type="file" id="pubPdfFile" accept="application/pdf,.pdf" /></div>
-            <div class="field"><label>ملف إضافي (يرفع لـ Storage)</label><input type="file" id="pubExtraFile" /></div>
+            <div class="field"><label>ملف PDF</label><input type="file" id="pubPdfFile" accept="application/pdf,.pdf" /></div>
+            <div class="field"><label>ملف إضافي</label><input type="file" id="pubExtraFile" /></div>
           </div>
           <div class="form-grid-2">
             <div class="field">
@@ -577,13 +581,13 @@
               </div>
             </div>
           </div>
-          <button type="submit" class="btn btn-success" style="width:100%; padding:8px;">🚀 نشر للطلاب وحفظه الآن</button>
+          <button type="submit" class="btn btn-success" style="width:100%; padding:8px;">نشر للطلاب وحفظه الآن</button>
         </form>
 
         <div style="display:flex; flex-direction:column; gap:10px;">
           <div class="owner-card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <h3 style="font-size:0.88rem;">💰 التحكم في تسعير الكورسات (مجاني / مدفوع)</h3>
+              <h3 style="font-size:0.88rem;">التحكم في تسعير الكورسات (مجاني / مدفوع)</h3>
               <span class="badge pc-badge">تحكم كامل</span>
             </div>
             <div id="ownerCoursePricingList" style="display:flex; flex-direction:column; gap:7px; max-height:240px; overflow-y:auto;"></div>
@@ -591,7 +595,7 @@
 
           <div class="owner-card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <h3 style="font-size:0.88rem;">💳 تفعيل الكورسات المدفوعة للطلاب وتأكيد الفواتير</h3>
+              <h3 style="font-size:0.88rem;">تفعيل الكورسات المدفوعة للطلاب وتأكيد الفواتير</h3>
               <span class="badge en-badge" id="pendingInvoicesBadge">0 معلّقة</span>
             </div>
             <div id="ownerInvoicesList" style="display:flex; flex-direction:column; gap:7px; max-height:220px; overflow-y:auto;"></div>
@@ -599,10 +603,18 @@
 
           <div class="owner-card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <h3 style="font-size:0.88rem;">📦 المحتوى والامتحانات المنشورة حالياً</h3>
+              <h3 style="font-size:0.88rem;">المحتوى والامتحانات المنشورة حالياً</h3>
               <span class="badge pc-badge" id="publishedBadgeCount">0 عنصر</span>
             </div>
             <div id="publishedItemsList" style="display:flex; flex-direction:column; gap:7px; max-height:240px; overflow-y:auto;"></div>
+          </div>
+
+          <div class="owner-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+              <h3 style="font-size:0.88rem;">تسليمات الطلاب (Capstone + GitHub)</h3>
+              <button type="button" class="btn" id="btnRefreshOwnerCapstones">تحديث</button>
+            </div>
+            <div id="ownerCapstonesList" style="display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto;"></div>
           </div>
         </div>
       </div>
@@ -626,6 +638,7 @@
           <li><button onclick="switchView('exams')">الامتحانات</button></li>
           <li><button onclick="switchView('dashboard')">لوحة الطالب</button></li>
           <li><button onclick="switchView('studio')">Codexia Studio</button></li>
+          <li><a href="./verify.html" target="_blank" rel="noopener noreferrer" style="color:inherit; text-decoration:none;">التحقق من شهادة</a></li>
         </ul>
       </div>
       <div>
@@ -640,11 +653,11 @@
       <div>
         <strong style="display:block; margin-bottom:6px; font-size:0.82rem;">التواصل الرسمي</strong>
         <ul class="footer-links">
-          <li><a href="mailto:support@codexia.dev">✉️ support@codexia.dev</a></li>
-          <li><a href="https://wa.me/201200958177" target="_blank" rel="noopener noreferrer">💬 واتساب وتليجرام: 01200958177</a></li>
-          <li><a href="https://www.facebook.com/share/1CPKQj7WbW/" target="_blank" rel="noopener noreferrer">📘 فيسبوك (Facebook)</a></li>
-          <li><a href="https://www.instagram.com/khaledhassan7856?bqrl=aHJiMTNna2J2a3Nq" target="_blank" rel="noopener noreferrer">📸 إنستغرام (Instagram)</a></li>
-          <li><a href="https://www.linkedin.com/in/khaled-hassan-31b765435" target="_blank" rel="noopener noreferrer">💼 لينكدإن (LinkedIn)</a></li>
+          <li><a href="mailto:support@codexia.dev">support@codexia.dev</a></li>
+          <li><a href="https://wa.me/201200958177" target="_blank" rel="noopener noreferrer">واتساب وتليجرام: 01200958177</a></li>
+          <li><a href="https://www.facebook.com/share/1CPKQj7WbW/" target="_blank" rel="noopener noreferrer">فيسبوك (Facebook)</a></li>
+          <li><a href="https://www.instagram.com/khaledhassan7856?bqrl=aHJiMTNna2J2a3Nq" target="_blank" rel="noopener noreferrer">إنستغرام (Instagram)</a></li>
+          <li><a href="https://www.linkedin.com/in/khaled-hassan-31b765435" target="_blank" rel="noopener noreferrer">لينكدإن (LinkedIn)</a></li>
         </ul>
       </div>
     </div>
@@ -654,8 +667,8 @@
     <div class="modal-card">
       <button type="button" class="btn" style="position:absolute; top:10px; inset-inline-end:10px;" onclick="closeModal('authModal')">✕</button>
       <div style="display:flex; gap:6px; margin-bottom:12px;">
-        <button type="button" class="btn btn-primary" id="tabLogin" onclick="setAuthTab('login')">🔑 تسجيل الدخول</button>
-        <button type="button" class="btn" id="tabRegister" onclick="setAuthTab('register')">➕ إنشاء حساب جديد</button>
+        <button type="button" class="btn btn-primary" id="tabLogin" onclick="setAuthTab('login')">تسجيل الدخول</button>
+        <button type="button" class="btn" id="tabRegister" onclick="setAuthTab('register')">إنشاء حساب جديد</button>
       </div>
       <div id="authNotice" class="notice"></div>
 
@@ -685,6 +698,8 @@
         </label>
         <button type="submit" class="btn btn-success" style="width:100%; padding:8px;">حفظ وإنشاء الحساب</button>
       </form>
+
+      <div id="otpVerificationBox" style="display:none;"></div>
     </div>
   </div>
 
@@ -703,200 +718,16 @@
 
   <script src="./js/config-and-data.js"></script>
   <script src="./js/cloud-and-owner.js"></script>
-  <script src="./js/codexia-features.js"></script>
   <script src="./js/features-growth.js"></script>
   <script src="./js/features-learning.js"></script>
   <script src="./js/features-studio-portfolio.js"></script>
   <script src="./js/features-notifications.js"></script>
+  <script src="./js/codexia-complete-100.js"></script>
   <script src="./js/studio.js"></script>
   <script src="./js/app.js"></script>
-  <script>
-    window.addEventListener('DOMContentLoaded', async () => {
-      const params = new URLSearchParams(window.location.search);
-      const notify = (msg, type = 'info') => {
-        if (window.CodexiaNotifications && typeof CodexiaNotifications.showInAppToast === 'function') {
-          CodexiaNotifications.showInAppToast(msg, type);
-        } else if (typeof showNotice === 'function') {
-          showNotice('globalNotice', type === 'info' ? 'ok' : 'warn', msg);
-        }
-      };
-
-      if (params.get('view') === 'portfolio' && typeof switchAuxTool === 'function') {
-        switchAuxTool('portfolio');
-      }
-
-      const verifyCode = params.get('verify') || params.get('verify_cert');
-      if (verifyCode) {
-        if (window.CodexiaGrowth && typeof CodexiaGrowth.verifyCertificate === 'function') {
-          const res = await CodexiaGrowth.verifyCertificate(verifyCode);
-          if (res.valid) {
-            alert(`شهادة موثقة ✓\nالاسم: ${res.certificate.student_name}\nالمسار: ${res.certificate.track_title}\nالنسبة: ${res.certificate.score_percent}%`);
-          } else {
-            alert('عذراً، رقم التحقق غير موجود أو غير صحيح.');
-          }
-        } else if (window.CodexiaCertificates) {
-          const found = CodexiaCertificates.verify(verifyCode);
-          notify(found ? `شهادة موثقة: ${found.student_name} — ${found.track_title}` : `لم يتم العثور على شهادة بالكود ${verifyCode}.`, found ? 'info' : 'warn');
-        }
-      }
-
-      const snippetSlug = params.get('snippet');
-      if (snippetSlug && window.CodexiaStudioPortfolio) {
-        const snip = await CodexiaStudioPortfolio.loadSnippet(snippetSlug);
-        if (snip) {
-          if (typeof switchView === 'function') switchView('studio');
-          const langSelect = document.getElementById('languageSelect');
-          const editor = document.getElementById('codeEditor');
-          if (langSelect) langSelect.value = snip.language;
-          if (editor) editor.value = snip.code;
-          notify(`تم تحميل لقطة كود: ${snip.title}`, 'info');
-        }
-      }
-
-      const userEmail = (window.currentUser && window.currentUser.email) || localStorage.getItem('codexia_user_email') || '';
-      if (window.CodexiaNotifications && typeof CodexiaNotifications.runNotificationChecks === 'function') {
-        CodexiaNotifications.runNotificationChecks(userEmail);
-      } else if (window.CodexiaRetention) {
-        CodexiaRetention.checkStreakReminder();
-        CodexiaRetention.notifySupportReplies();
-      }
-
-      const langSelect = document.getElementById('languageSelect');
-      const applyRuntimeNotice = () => {
-        if (!langSelect) return;
-        const banner = document.getElementById('runtimeStatusBanner');
-        if (!banner) return;
-        if (window.CodexiaStudioPortfolio && typeof CodexiaStudioPortfolio.getSimulationNotice === 'function') {
-          const info = CodexiaStudioPortfolio.getSimulationNotice(langSelect.value);
-          if (info.simulated) {
-            banner.textContent = info.message;
-            banner.style.display = 'block';
-          } else {
-            banner.style.display = 'none';
-          }
-        } else if (window.CodexiaStudioUpgrade) {
-          const note = CodexiaStudioUpgrade.getRuntimeNote(langSelect.value);
-          banner.textContent = note.label;
-          banner.style.display = 'block';
-        }
-      };
-      if (langSelect) {
-        langSelect.addEventListener('change', applyRuntimeNotice);
-        applyRuntimeNotice();
-      }
-
-      const studioToolbar = document.querySelector('#view-studio .project-toolbar > div:last-child');
-      if (studioToolbar && !document.getElementById('btnForkSnippet')) {
-        const forkBtn = document.createElement('button');
-        forkBtn.type = 'button';
-        forkBtn.id = 'btnForkSnippet';
-        forkBtn.className = 'preset-btn';
-        forkBtn.textContent = '🍴 نسخ وتعديل';
-        forkBtn.onclick = async () => {
-          const code = (document.getElementById('codeEditor') || {}).value || '';
-          const lang = (document.getElementById('languageSelect') || {}).value || 'javascript';
-          const email = (window.currentUser && window.currentUser.email) || localStorage.getItem('codexia_user_email') || null;
-          if (window.CodexiaStudioPortfolio && typeof CodexiaStudioPortfolio.saveSnippet === 'function') {
-            const saved = await CodexiaStudioPortfolio.saveSnippet({ language: lang, title: `Studio ${lang} snippet`, code, authorEmail: email });
-            if (navigator.clipboard && saved.share_url) navigator.clipboard.writeText(saved.share_url).catch(() => {});
-            notify(`تم حفظ اللقطة ونسخ الرابط: ${saved.share_slug}`, 'info');
-          } else if (window.CodexiaStudioUpgrade) {
-            const forked = CodexiaStudioUpgrade.forkSnippet({ title: `Studio ${lang} snippet`, code });
-            notify(`تم حفظ نسخة قابلة للتعديل (${forked.id})`, 'info');
-          }
-        };
-        studioToolbar.appendChild(forkBtn);
-      }
-
-      const dashHost = document.getElementById('dashContentArea');
-      if (dashHost && !document.getElementById('cxGrowthHubBox')) {
-        const box = document.createElement('div');
-        box.id = 'cxGrowthHubBox';
-        box.style.cssText = 'margin-top:14px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-surface);display:flex;flex-direction:column;gap:12px;';
-        box.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <div>
-              <strong style="font-size:0.86rem;">🎓 الشهادات الموثقة وتحليل نقاط الضعف</strong>
-              <div id="cxWeakAreasText" style="font-size:0.74rem;color:var(--text-muted);margin-top:2px;">جاري تحميل أضعف 3 نقاط...</div>
-            </div>
-            <button type="button" class="btn btn-success" id="btnIssueCertUi">إصدار شهادة إتمام</button>
-          </div>
-          <div id="cxCertAndWeakBox"></div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--border);">
-            <span class="badge pc-badge" id="cxReferralCodeBadge">كود الإحالة: --</span>
-            <input type="text" id="cxReferralInput" placeholder="أدخل كود صديق" style="max-width:170px;padding:5px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-main);" />
-            <button type="button" class="btn btn-primary" id="btnApplyReferral">تطبيق الإحالة</button>
-            <span id="cxReferralStatus" style="font-size:0.74rem;color:var(--text-muted);"></span>
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px;border-top:1px solid var(--border);">
-            <strong style="font-size:0.78rem;">🧠 مراجعة SRS المستحقة:</strong>
-            <span id="cxSrsDueCount" class="badge en-badge">0</span>
-            <button type="button" class="btn" id="btnSrsSpeak">🔊 نطق الكلمة</button>
-            <button type="button" class="btn btn-success" id="btnSrsGood">تذكرتها (1d→3d→7d)</button>
-          </div>
-        `;
-        dashHost.parentElement.appendChild(box);
-
-        const email = (window.currentUser && window.currentUser.email) || localStorage.getItem('codexia_user_email') || '';
-        const weakEl = document.getElementById('cxWeakAreasText');
-        if (window.CodexiaLearning && typeof CodexiaLearning.getWeakAreasForStudent === 'function') {
-          const weak = await CodexiaLearning.getWeakAreasForStudent(email, 3);
-          if (weakEl && Array.isArray(weak) && weak.length) {
-            weakEl.textContent = 'أضعف 3 نقاط: ' + weak.map(w => `${w.label} (${w.errorRate}%)`).join(' • ');
-          }
-        } else if (window.CodexiaQuestionBank && weakEl) {
-          const top3 = CodexiaQuestionBank.getTopWeakAreas(3);
-          weakEl.textContent = top3.length ? 'أضعف 3 نقاط: ' + top3.map(w => `${w.label} (${w.wrong}/${w.total})`).join(' • ') : 'لا توجد بيانات كافية بعد.';
-        }
-
-        const issueBtn = document.getElementById('btnIssueCertUi');
-        if (issueBtn) {
-          issueBtn.onclick = async () => {
-            if (window.CodexiaGrowth && typeof CodexiaGrowth.issueCertificate === 'function') {
-              const studentEmail = (window.currentUser && window.currentUser.email) || prompt('أدخل بريدك الإلكتروني للشهادة:');
-              const studentName = (window.currentUser && (window.currentUser.user_metadata?.full_name || window.currentUser.email)) || prompt('أدخل اسمك الكامل:');
-              if (!studentEmail || !studentName) return;
-              const cert = await CodexiaGrowth.issueCertificate({ studentEmail, studentName, trackTitle: 'Codexia Track', scorePercent: 95 });
-              CodexiaGrowth.openPrintableCertificate(cert);
-            } else if (window.CodexiaCertificates) {
-              const res = await CodexiaCertificates.issue({ trackId: 'codexia-track', trackTitle: 'Codexia Track', scorePercent: 95 });
-              if (res.ok) CodexiaCertificates.downloadPng(res.cert);
-            }
-          };
-        }
-
-        if (window.CodexiaReferrals) {
-          const mine = CodexiaReferrals.getMyCode();
-          const badge = document.getElementById('cxReferralCodeBadge');
-          if (badge) badge.textContent = `كود الإحالة: ${mine.code}`;
-          document.getElementById('btnApplyReferral')?.addEventListener('click', async () => {
-            const val = document.getElementById('cxReferralInput')?.value || '';
-            const res = await CodexiaReferrals.applyCode(val);
-            const st = document.getElementById('cxReferralStatus');
-            if (st) st.textContent = res.ok ? `تم التطبيق (+${res.state.bonusXp} XP / خصم ${res.state.discountPercent}%)` : res.message;
-          });
-        }
-
-        if (window.CodexiaSRS) {
-          const refreshSrs = () => {
-            const due = CodexiaSRS.dueItems();
-            const countEl = document.getElementById('cxSrsDueCount');
-            if (countEl) countEl.textContent = String(due.length);
-            return due;
-          };
-          refreshSrs();
-          document.getElementById('btnSrsSpeak')?.addEventListener('click', () => {
-            const first = refreshSrs()[0];
-            if (first) CodexiaSRS.speak(first.term);
-          });
-          document.getElementById('btnSrsGood')?.addEventListener('click', () => {
-            const first = refreshSrs()[0];
-            if (first) { CodexiaSRS.review(first.id, true); refreshSrs(); }
-          });
-        }
-      }
-    });
-  </script>
+  <script src="./js/codexia-cert-ui.js"></script>
+  <script src="./js/codexia-all-features-100.js"></script>
+  <script src="./codexia-features.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
